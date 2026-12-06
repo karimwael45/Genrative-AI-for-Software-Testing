@@ -29,3 +29,10 @@ Rules: a removed element yields status no_candidate with no candidates. Two or m
 Diff: oldInspectionId, newInspectionId, added[Element], removed[Element], changed[{oldElementId, newElementId, matchedBy, changes[{field, before, after}]}], unchangedCount. Elements are matched by stable keys (id attribute, test id, role+name), not by element ID.
 ### Repair fields
 Repair: repairId, codeId, codeVersion, oldInspectionId, newInspectionId, oldElementId, locatorBefore, status (proposed | needs_clarification | no_candidate | approved | rejected | applied), candidates[{newElementId, locator, score, evidence[]}], question, chosenElementId, locatorAfter, appliedCodeVersion, modelExplanation.
+
+## Generated code format: locator table (Phase 2, agreed with Mohamed)
+Generated test code keeps every locator in ONE module-level `LOCATORS` dict, keyed by the element ID from the inspection. Each value has the same fields as a Locator: `strategy`, `value`, optional `name`. Only string literals are allowed in the table, so a repair can edit it safely.
+Page objects and tests use `LOCATORS["el-1"]` and never contain raw locator strings. Assertions never contain locators.
+`CodeVersion.locatorsUsed` lists exactly the keys of `LOCATORS`.
+A repair (gate G4) changes only the entry for one element ID in `LOCATORS`, and nothing else in the source. If the entry cannot be found (for example the tester moved it by hand), the repair is refused with a clear error and the code is left unchanged.
+`contracts/sample-code.json` is the fixture. `validate_code` should check that every `LOCATORS` entry exists in the inspection.
