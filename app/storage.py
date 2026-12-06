@@ -1,4 +1,4 @@
-"""SQLite storage: inspection snapshots, model-call logs and artifact versions.
+"""SQLite storage: inspection snapshots, model-call logs, artifact versions and repairs.
 
 Every connection is opened, committed (or rolled back) and closed by connect().
 Older local databases are migrated in place: missing columns are added and
@@ -25,6 +25,11 @@ SCHEMA = (
         id INTEGER PRIMARY KEY, artifact_type TEXT NOT NULL, artifact_id TEXT NOT NULL,
         version INTEGER NOT NULL, created_at TEXT NOT NULL, note TEXT, payload TEXT NOT NULL,
         UNIQUE (artifact_type, artifact_id, version))""",
+    # Phase 2 (maintenance): proposed locator repairs; status is also kept in the payload.
+    """CREATE TABLE IF NOT EXISTS repairs (
+        id TEXT PRIMARY KEY, code_id TEXT, code_version INTEGER, old_inspection_id TEXT,
+        new_inspection_id TEXT, old_element_id TEXT, status TEXT NOT NULL,
+        created_at TEXT NOT NULL, payload TEXT NOT NULL)""",
 )
 
 # Columns added after the first starter version: column -> JSON field to backfill from.
@@ -175,3 +180,89 @@ def get_version(artifact_type: str, artifact_id: str, version: int) -> dict:
         raise FileNotFoundError("Version not found")
     return {"versionId": row[0], "artifactType": artifact_type, "artifactId": artifact_id,
             "version": version, "createdAt": row[1], "note": row[2], "payload": json.loads(row[3])}
+
+
+# ---------- Repairs (Phase 2, maintenance) ----------
+
+# Allowed status moves. update_repair enforces them, so gate G4 also holds below the routes.
+REPAIR_TRANSITIONS = {
+    "needs_clarification": {"proposed", "rejected"},
+    "proposed": {"approved", "rejected"},
+    "approved": {"applied"},
+    "no_candidate": set(),
+    "rejected": set(),
+    "applied": set(),
+}
+
+
+class RepairStatusConflict(Exception):
+    """The repair is not in the expected status, or the move is not allowed."""
+
+
+def save_repairs(repairs: list[dict]) -> list[dict]:
+    """Store proposed repairs (dicts shaped like the Repair model); returns them with repairId and createdAt."""
+    created_at = now()
+    saved = []
+    with connect() as db:
+        for repair in repairs:
+            if repair.get("status") not in REPAIR_TRANSITIONS:
+                raise ValueError(f"Unknown repair status: {repair.get('status')}")
+            record = {**repair, "repairId": str(uuid4()), "createdAt": created_at}
+            db.execute(
+                "INSERT INTO repairs (id, code_id, code_version, old_inspection_id, new_inspection_id, "
+                "old_element_id, status, created_at, payload) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (record["repairId"], record.get("codeId"), record.get("codeVersion"),
+                 record.get("oldInspectionId"), record.get("newInspectionId"), record.get("oldElementId"),
+                 record["status"], created_at, json.dumps(record)),
+            )
+            saved.append(record)
+    return saved
+
+
+def get_repair(repair_id: str) -> dict:
+    try:
+        key = str(UUID(repair_id))
+    except ValueError:
+        raise FileNotFoundError("Repair not found") from None
+    with connect() as db:
+        row = db.execute("SELECT payload FROM repairs WHERE id = ?", (key,)).fetchone()
+    if not row:
+        raise FileNotFoundError("Repair not found")
+    return json.loads(row[0])
+
+
+def list_repairs(code_id: str | None = None, new_inspection_id: str | None = None,
+                 status: str | None = None) -> list[dict]:
+    """Stored repairs, oldest first, optionally filtered."""
+    conditions, params = [], []
+    for column, value in (("code_id", code_id), ("new_inspection_id", new_inspection_id), ("status", status)):
+        if value is not None:
+            conditions.append(f"{column} = ?")
+            params.append(value)
+    query = "SELECT payload FROM repairs" + (" WHERE " + " AND ".join(conditions) if conditions else "")
+    with connect() as db:
+        rows = db.execute(query + " ORDER BY created_at, rowid", params).fetchall()
+    return [json.loads(row[0]) for row in rows]
+
+
+def update_repair(repair_id: str, changes: dict, expected_status: str) -> dict:
+    """Apply changes only if the repair is still in expected_status (guard for gate G4).
+
+    The UPDATE matches on the stored status and payload, so two concurrent approvals
+    cannot both succeed. Raises RepairStatusConflict when the guard or the status move fails.
+    """
+    current = get_repair(repair_id)
+    new_status = changes.get("status", expected_status)
+    if current["status"] != expected_status:
+        raise RepairStatusConflict(f"Repair is {current['status']}, expected {expected_status}")
+    if new_status != expected_status and new_status not in REPAIR_TRANSITIONS[expected_status]:
+        raise RepairStatusConflict(f"Cannot move a repair from {expected_status} to {new_status}")
+    updated = {**current, **changes, "repairId": current["repairId"], "createdAt": current["createdAt"]}
+    with connect() as db:
+        cursor = db.execute(
+            "UPDATE repairs SET status = ?, payload = ? WHERE id = ? AND status = ? AND payload = ?",
+            (new_status, json.dumps(updated), current["repairId"], expected_status, json.dumps(current)),
+        )
+        if cursor.rowcount != 1:
+            raise RepairStatusConflict("Repair was changed by someone else; reload it")
+    return updated
