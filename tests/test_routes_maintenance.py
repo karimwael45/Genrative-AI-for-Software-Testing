@@ -89,6 +89,10 @@ class MaintenanceRouteTests(unittest.TestCase):
         r = self.client.post("/api/rescan", json={"inspectionId": "00000000-0000-0000-0000-000000000000"})
         self.assertEqual(r.status_code, 404)
 
+    def test_rescan_malformed_inspection_id_is_404_not_raw_error(self):
+        r = self.client.post("/api/rescan", json={"inspectionId": "not-a-uuid"})
+        self.assertEqual((r.status_code, r.json()), (404, {"error": "Inspection not found"}))
+
     def test_diff_endpoint(self):
         new = self.rescan(RENAMED).json()["newInspectionId"]
         r = self.client.get("/api/diff", params={"old": self.old["inspectionId"], "new": new})
