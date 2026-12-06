@@ -11,9 +11,11 @@ from app.storage import list_logs, load_inspection, save_inspection, save_log
 from model.model import suggest
 from model.providers import ProviderError
 from model.validation import resolve_elements
+from app.routes_maintenance import router as maintenance_router
 
 ROOT = Path(__file__).resolve().parents[1]
 app = FastAPI(title="Web Testing Assistant")
+app.include_router(maintenance_router)
 app.mount("/web", StaticFiles(directory=ROOT / "web"), name="web")
 
 @app.exception_handler(RequestValidationError)

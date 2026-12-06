@@ -188,7 +188,7 @@ def get_version(artifact_type: str, artifact_id: str, version: int) -> dict:
 REPAIR_TRANSITIONS = {
     "needs_clarification": {"proposed", "rejected"},
     "proposed": {"approved", "rejected"},
-    "approved": {"applied"},
+    "approved": {"applied", "proposed"},  # back to proposed only if applying the repair failed
     "no_candidate": set(),
     "rejected": set(),
     "applied": set(),

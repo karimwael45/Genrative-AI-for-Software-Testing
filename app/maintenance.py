@@ -3,6 +3,8 @@
 Elements are matched by stable keys (id attribute, test id, role + label),
 never by element ID, because element IDs can be renumbered between scans.
 """
+import ast
+import json
 from collections import defaultdict
 from difflib import SequenceMatcher
 
@@ -238,3 +240,52 @@ def propose_repairs(codeId: str, codeVersion: int, locatorsUsed: list[str],
                               oldElementId=element_id, locatorBefore=before, status=status,
                               candidates=candidates, question=question))
     return repairs
+
+
+# ---- Applying an approved repair to generated code (gate G4) ----
+
+class RepairApplyError(Exception):
+    """The locator table or the entry to repair cannot be edited safely."""
+
+
+def _locator_dict(locator: Locator) -> dict:
+    entry = {"strategy": locator.strategy, "value": locator.value}
+    if locator.name is not None:
+        entry["name"] = locator.name
+    return entry
+
+
+def apply_locator_repair(source: str, element_id: str, before: Locator, after: Locator) -> str:
+    """Return source with only the LOCATORS entry of element_id replaced.
+
+    Only the text of that one entry's value is replaced, so no other character of the
+    code (assertions included) can change. Refuses when the table or entry is missing,
+    is not plain literals, or no longer holds the locator the repair was proposed for.
+    """
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        raise RepairApplyError(f"Code does not parse: {exc.msg}") from None
+    table = next((n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict)
+                  and any(isinstance(t, ast.Name) and t.id == "LOCATORS" for t in n.targets)), None)
+    if table is None:
+        raise RepairApplyError("The code has no LOCATORS table")
+    node = next((v for k, v in zip(table.keys, table.values)
+                 if isinstance(k, ast.Constant) and k.value == element_id), None)
+    if node is None:
+        raise RepairApplyError(f"LOCATORS has no entry for {element_id}")
+    try:
+        current = ast.literal_eval(node)
+    except ValueError:
+        raise RepairApplyError(f"The LOCATORS entry for {element_id} is not a plain literal") from None
+    if current != _locator_dict(before):
+        raise RepairApplyError(f"The LOCATORS entry for {element_id} changed since the repair was proposed")
+    raw = source.encode("utf-8")
+    starts = [0]
+    for line in raw.split(b"\n"):
+        starts.append(starts[-1] + len(line) + 1)
+    start = starts[node.lineno - 1] + node.col_offset
+    end = starts[node.end_lineno - 1] + node.end_col_offset
+    updated = (raw[:start] + json.dumps(_locator_dict(after)).encode("utf-8") + raw[end:]).decode("utf-8")
+    ast.parse(updated)
+    return updated
