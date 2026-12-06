@@ -1,5 +1,6 @@
 """Assisted maintenance routes (slice D): rescan, diff, repairs and gate G4."""
 import subprocess
+from uuid import UUID
 
 from fastapi import APIRouter
 from fastapi.responses import JSONResponse
@@ -28,6 +29,10 @@ def latest_code(code_id: str) -> tuple[int, dict]:
 @router.post("/api/rescan")
 def rescan(body: RescanRequest):
     """Tester-triggered: store a NEW inspection (the old one is kept), diff and propose repairs."""
+    try:
+        UUID(body.inspectionId)
+    except ValueError:
+        return error(404, "Inspection not found")
     try:
         old = storage.load_inspection(body.inspectionId)
         code = latest_code(body.codeId) if body.codeId else None

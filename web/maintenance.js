@@ -222,10 +222,25 @@
   });
 
   // Pre-fill the inspection ID from app.js when it is available; never required.
-  function prefill() {
+  // Only an empty (or still auto-filled) field is filled, and the ID is selected
+  // so typing or pasting replaces it instead of landing inside it.
+  let keepSelection = false;
+  function prefill(event) {
     if (inspectionField.dataset.manual) return;
-    if (typeof liveInspectionId !== "undefined" && liveInspectionId) inspectionField.value = liveInspectionId;
+    if (typeof liveInspectionId === "undefined" || !liveInspectionId) return;
+    if (inspectionField.value && inspectionField.value !== inspectionField.dataset.auto) return;
+    inspectionField.value = inspectionField.dataset.auto = liveInspectionId;
+    if (event.target === inspectionField) {
+      inspectionField.select();
+      keepSelection = true;
+    }
   }
+  // The mouseup that ends the focusing click would clear the selection.
+  inspectionField.addEventListener("mouseup", (event) => {
+    if (keepSelection) event.preventDefault();
+    keepSelection = false;
+  });
+  ["keydown", "blur"].forEach((type) => inspectionField.addEventListener(type, () => { keepSelection = false; }));
   inspectionField.addEventListener("input", () => { inspectionField.dataset.manual = "1"; });
   $("maintenance-panel").addEventListener("focusin", prefill);
   if (mock) {
