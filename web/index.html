@@ -6,7 +6,9 @@
   <meta name="color-scheme" content="dark">
   <title>Web Testing Assistant</title>
   <link rel="stylesheet" href="/web/style.css">
+  <link rel="stylesheet" href="/web/maintenance.css">
   <script src="/web/app.js" defer></script>
+  <script src="/web/maintenance.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -169,6 +171,21 @@
         </section>
       </section>
     </div>
+
+    <section id="maintenance-panel" class="panel maintenance-panel" aria-labelledby="maintenance-heading">
+      <h2 id="maintenance-heading">Maintenance: rescan and repair</h2>
+      <p class="hint">Rescan the page after it changed. Nothing in the test code changes until you approve a repair.</p>
+      <p id="maintenance-mock" class="notice mock-notice" hidden>MOCK data from sample-diff.json, not a real rescan</p>
+      <form id="rescan-form">
+        <label class="field-label" for="rescan-inspection-id">Inspection ID (the scan to compare against)</label>
+        <input id="rescan-inspection-id" type="text" spellcheck="false" autocomplete="off" required>
+        <label class="field-label" for="rescan-code-id">Code ID (optional, to get repair proposals)</label>
+        <input id="rescan-code-id" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. code-sample">
+        <button id="rescan-button" class="button primary" type="submit">Rescan page</button>
+      </form>
+      <p id="maintenance-status" class="status" role="status" aria-atomic="true"></p>
+      <div id="maintenance-results" class="maintenance-results" hidden></div>
+    </section>
   </main>
 </body>
 </html>

@@ -1,0 +1,25 @@
+/* Maintenance panel (slice D). Uses the variables from style.css. */
+.maintenance-panel { margin-top: 1.5rem; }
+.maintenance-panel form { display: grid; gap: .5rem; max-width: 36rem; }
+.maintenance-panel .field-label { margin-top: .5rem; }
+.maintenance-panel form .button { justify-self: start; margin-top: .75rem; }
+.maintenance-panel h3 { margin-bottom: .5rem; }
+.maintenance-results { margin-top: 1.25rem; display: grid; gap: 1.25rem; }
+.change-items { list-style: none; padding: 0; display: grid; gap: .6rem; }
+.change-items li { border: 1px solid var(--edge); border-radius: .75rem; background: var(--well); padding: .65rem .85rem; }
+.change-row { color: var(--muted); font-family: ui-monospace, Consolas, monospace; font-size: .85rem; margin-top: .2rem; }
+.repair-card { border: 1px solid var(--edge); border-radius: 1rem; background: var(--well); padding: 1rem; margin-top: .75rem; display: grid; gap: .6rem; }
+.repair-head { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.repair-head h4 { font-size: 1rem; }
+.locator { font-family: ui-monospace, Consolas, monospace; font-size: .875rem; overflow-wrap: anywhere; }
+.question { color: var(--warning); }
+.candidate { border: 1px solid var(--edge); border-radius: .75rem; background: var(--raised); padding: .65rem .85rem; }
+.candidate-head { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.candidate-head label { font-family: ui-monospace, Consolas, monospace; font-size: .875rem; }
+.repair-evidence { margin: .4rem 0 0 1.1rem; color: var(--muted); font-size: .875rem; }
+.repair-actions { display: flex; gap: .6rem; flex-wrap: wrap; }
+.applied { color: var(--green); }
+.status-proposed { color: var(--green); }
+.status-needs_clarification, .status-no_candidate { color: var(--warning); }
+.status-rejected { color: var(--muted); }
+.status-applied { color: var(--green); }
