@@ -108,6 +108,22 @@ class MaintenanceRouteTests(unittest.TestCase):
         self.assertEqual((new["status"], new["version"]), ("approved", 2))
         self.assertEqual(len(self.code_versions()), 2)
 
+    def test_rescan_from_old_baseline_after_repair_proposes_nothing_new(self):
+        repair = self.repair_for(self.rescan(RENAMED), "el-1")
+        self.client.post(f"/api/repairs/{repair['repairId']}/approve")
+        again = self.rescan(RENAMED)  # same old baseline, but the code already holds #user-email
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(again.json()["repairs"], [])
+
+    def test_rescan_after_hand_edit_uses_the_real_code_locator(self):
+        hand_edited = {**CODE, "source": CODE["source"].replace('"#email"', '"#old-email"')}
+        storage.save_version("code", "code-hand", {**hand_edited, "codeId": "code-hand"})
+        repair = self.repair_for(self.rescan(RENAMED, code_id="code-hand"), "el-1")
+        self.assertEqual(repair["locatorBefore"]["value"], "#old-email")
+        self.assertEqual(self.client.post(f"/api/repairs/{repair['repairId']}/approve").status_code, 200)
+        source = storage.get_version("code", "code-hand", 2)["payload"]["source"]
+        self.assertIn('"value": "#user-email"', source)
+
     def test_second_approval_is_refused(self):
         repair = self.repair_for(self.rescan(RENAMED), "el-1")
         self.client.post(f"/api/repairs/{repair['repairId']}/approve")
@@ -163,6 +179,22 @@ class MaintenanceRouteTests(unittest.TestCase):
         self.rescan(RENAMED)
         self.assertEqual(len(self.client.get("/api/repairs", params={"codeId": "code-sample"}).json()), 1)
         self.assertEqual(self.client.get("/api/repairs/not-a-uuid").status_code, 404)
+
+
+class EvidenceTests(unittest.TestCase):
+    def test_unchanged_empty_or_false_attributes_are_not_listed(self):
+        from app.maintenance import propose_repairs
+        from app.schemas import Inspection
+        def button(label, **attrs):
+            return {"id": "el-1", "role": "button", "label": label,
+                    "attributes": {"type": "submit", "disabled": False, "required": False, **attrs},
+                    "candidateLocators": [{"strategy": "role", "value": "button", "name": label, "matchCount": 1}]}
+        old = Inspection(inspectionId="o", sourceUrl=URL, elements=[button("Sign in")])
+        new = Inspection(inspectionId="n", sourceUrl=URL, elements=[{**button("Sign on"), "id": "el-2"}])
+        [repair] = propose_repairs("c", 1, ["el-1"], old, new)
+        evidence = repair.candidates[0].evidence
+        self.assertIn("type=submit unchanged", evidence)
+        self.assertFalse(any("False" in line for line in evidence))
 
 
 class ApplyLocatorRepairTests(unittest.TestCase):

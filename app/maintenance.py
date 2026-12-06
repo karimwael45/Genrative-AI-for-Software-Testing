@@ -173,7 +173,8 @@ def _similarity(old: Element, new: Element) -> tuple[float, list[str]]:
     if compared:
         same = [k for k, v in compared if new.attributes.get(k) == v]
         score += 0.3 * len(same) / len(compared)
-        evidence.extend(f"{k}={old.attributes[k]} unchanged" for k in same)
+        evidence.extend(f"{k}={old.attributes[k]} unchanged" for k in same
+                        if old.attributes[k] not in (False, "", None))
     else:
         score += 0.3 * (1 if not new.attributes else 0.5)
     return round(score, 2), evidence
@@ -289,3 +290,38 @@ def apply_locator_repair(source: str, element_id: str, before: Locator, after: L
     updated = (raw[:start] + json.dumps(_locator_dict(after)).encode("utf-8") + raw[end:]).decode("utf-8")
     ast.parse(updated)
     return updated
+
+
+def current_locators(source: str) -> dict | None:
+    """The code's LOCATORS table as {elementId: locator dict}, or None if it cannot be read."""
+    try:
+        tree = ast.parse(source)
+        table = next(n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict)
+                     and any(isinstance(t, ast.Name) and t.id == "LOCATORS" for t in n.targets))
+        return ast.literal_eval(table)
+    except (SyntaxError, StopIteration, ValueError):
+        return None
+
+
+def reconcile_with_code(repairs: list[Repair], source: str, new: Inspection) -> list[Repair]:
+    """Make repairs describe the locator the code really holds now.
+
+    A rescan may compare against an older baseline than the code. If the code's current
+    locator is already valid in the new snapshot, the repair is dropped. If it is not,
+    the repair is kept and its locatorBefore becomes the code's real locator.
+    """
+    table = current_locators(source)
+    if table is None:
+        return repairs
+    reconciled = []
+    for repair in repairs:
+        entry = table.get(repair.oldElementId)
+        if entry is None:
+            reconciled.append(repair)
+            continue
+        current = Locator(strategy=entry.get("strategy", ""), value=entry.get("value", ""), name=entry.get("name"))
+        if _locator_key(current) == _locator_key(repair.locatorBefore):
+            reconciled.append(repair)
+        elif not any(_still_valid(current, element) for element in new.elements):
+            reconciled.append(repair.model_copy(update={"locatorBefore": current}))
+    return reconciled

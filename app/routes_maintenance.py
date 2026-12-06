@@ -5,7 +5,8 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from app import storage
-from app.maintenance import RepairApplyError, apply_locator_repair, diff_inspections, propose_repairs
+from app.maintenance import (RepairApplyError, apply_locator_repair, diff_inspections, propose_repairs,
+                             reconcile_with_code)
 from app.runner_client import run_inspection
 from app.schemas import Inspection, Locator, RepairAnswer, RescanRequest
 
@@ -40,6 +41,7 @@ def rescan(body: RescanRequest):
             version, code_payload = code
             proposed = propose_repairs(body.codeId, version, code_payload.get("locatorsUsed", []),
                                        old_model, new_model)
+            proposed = reconcile_with_code(proposed, code_payload["source"], new_model)
             repairs = storage.save_repairs([r.model_dump() for r in proposed])
         return {"newInspectionId": new["inspectionId"], "diff": diff.model_dump(), "repairs": repairs}
     except FileNotFoundError as exc:
