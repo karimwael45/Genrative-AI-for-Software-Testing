@@ -1,0 +1,61 @@
+{
+  "diff": {
+    "oldInspectionId": "sample",
+    "newInspectionId": "sample-rescan",
+    "added": [],
+    "removed": [],
+    "changed": [
+      {
+        "oldElementId": "el-1",
+        "newElementId": "el-1",
+        "matchedBy": "role+name",
+        "changes": [{"field": "attributes.id", "before": "email", "after": "user-email"}]
+      }
+    ],
+    "unchangedCount": 1
+  },
+  "repairs": [
+    {
+      "repairId": "rep-1",
+      "codeId": "code-sample",
+      "codeVersion": 1,
+      "oldInspectionId": "sample",
+      "newInspectionId": "sample-rescan",
+      "oldElementId": "el-1",
+      "locatorBefore": {"strategy": "css", "value": "#email", "matchCount": 0, "unique": false},
+      "status": "proposed",
+      "candidates": [
+        {
+          "newElementId": "el-1",
+          "locator": {"strategy": "css", "value": "#user-email", "matchCount": 1, "unique": true},
+          "score": 0.95,
+          "evidence": ["label 'Email' unchanged", "role textbox unchanged", "id changed email -> user-email"]
+        }
+      ],
+      "question": null,
+      "chosenElementId": null,
+      "locatorAfter": null,
+      "appliedCodeVersion": null,
+      "modelExplanation": null
+    },
+    {
+      "repairId": "rep-2",
+      "codeId": "code-sample",
+      "codeVersion": 1,
+      "oldInspectionId": "sample",
+      "newInspectionId": "sample-rescan",
+      "oldElementId": "el-2",
+      "locatorBefore": {"strategy": "role", "value": "button", "name": "Sign in", "matchCount": 0, "unique": false},
+      "status": "needs_clarification",
+      "candidates": [
+        {"newElementId": "el-2", "locator": {"strategy": "role", "value": "button", "name": "Log in", "matchCount": 1, "unique": true}, "score": 0.6, "evidence": ["role button unchanged", "type=submit unchanged", "label changed Sign in -> Log in"]},
+        {"newElementId": "el-3", "locator": {"strategy": "role", "value": "button", "name": "Sign in with SSO", "matchCount": 1, "unique": true}, "score": 0.58, "evidence": ["role button unchanged", "label contains 'Sign in'"]}
+      ],
+      "question": "The 'Sign in' button no longer exists. Is it now 'Log in' or 'Sign in with SSO'?",
+      "chosenElementId": null,
+      "locatorAfter": null,
+      "appliedCodeVersion": null,
+      "modelExplanation": null
+    }
+  ]
+}
