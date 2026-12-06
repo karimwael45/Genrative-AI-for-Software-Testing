@@ -76,6 +76,12 @@ class RepairStorageTests(StorageTestCase):
         updated = storage.update_repair(saved["repairId"], {"repairId": "x", "createdAt": "y"}, "proposed")
         self.assertEqual((updated["repairId"], updated["createdAt"]), (saved["repairId"], saved["createdAt"]))
 
+    def test_failed_apply_can_return_approved_to_proposed(self):
+        [saved] = storage.save_repairs([repair()])
+        storage.update_repair(saved["repairId"], {"status": "approved"}, "proposed")
+        updated = storage.update_repair(saved["repairId"], {"status": "proposed"}, "approved")
+        self.assertEqual(updated["status"], "proposed")
+
     def test_final_statuses_cannot_move(self):
         [saved] = storage.save_repairs([repair(status="no_candidate")])
         with self.assertRaises(storage.RepairStatusConflict):
