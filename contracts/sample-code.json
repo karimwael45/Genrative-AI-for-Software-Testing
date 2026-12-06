@@ -1,0 +1,9 @@
+{
+  "codeId": "code-sample",
+  "planId": "plan-sample",
+  "version": 1,
+  "status": "approved",
+  "locatorsUsed": ["el-1", "el-2"],
+  "validation": {"syntaxOk": true, "blockedConstructs": [], "locatorReport": []},
+  "source": "from playwright.sync_api import expect\n\nLOCATORS = {\n    \"el-1\": {\"strategy\": \"css\", \"value\": \"#email\"},\n    \"el-2\": {\"strategy\": \"role\", \"value\": \"button\", \"name\": \"Sign in\"},\n}\n\n\ndef find(page, element_id):\n    loc = LOCATORS[element_id]\n    if loc[\"strategy\"] == \"css\":\n        return page.locator(loc[\"value\"])\n    return page.get_by_role(loc[\"value\"], name=loc.get(\"name\"))\n\n\nclass LoginPage:\n    def __init__(self, page):\n        self.page = page\n        self.email = find(page, \"el-1\")\n        self.sign_in = find(page, \"el-2\")\n\n\ndef test_login_shows_welcome(page):\n    login = LoginPage(page)\n    login.email.fill(\"user@example.com\")\n    login.sign_in.click()\n    expect(page.get_by_text(\"Welcome\")).to_be_visible()\n"
+}
