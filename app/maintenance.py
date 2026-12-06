@@ -1,0 +1,240 @@
+"""Assisted maintenance logic: compare two stored inspections (slice D).
+
+Elements are matched by stable keys (id attribute, test id, role + label),
+never by element ID, because element IDs can be renumbered between scans.
+"""
+from collections import defaultdict
+from difflib import SequenceMatcher
+
+from app.schemas import (Diff, Element, ElementChange, FieldChange, Inspection, Locator,
+                         Repair, RepairCandidate)
+
+TEST_ID_ATTRIBUTES = ("data-testid", "data-test", "data-test-id")
+
+
+def _id_key(element: Element):
+    value = element.attributes.get("id")
+    return value or None
+
+
+def _test_id_key(element: Element):
+    for name in TEST_ID_ATTRIBUTES:
+        value = element.attributes.get(name)
+        if value:
+            return (name, value)
+    return None
+
+
+def _role_label_key(element: Element):
+    return (element.role, element.label) if element.label else None
+
+
+# Passes run in order of how stable the key is.
+MATCH_PASSES = (
+    ("id", _id_key),
+    ("test id", _test_id_key),
+    ("role+name", _role_label_key),
+)
+
+
+def _match(old_elements, new_elements):
+    """Return ([(old, new, matchedBy)], unmatched_old, unmatched_new)."""
+    pairs = []
+    old_left = list(old_elements)
+    new_left = list(new_elements)
+    for matched_by, key_of in MATCH_PASSES:
+        old_groups, new_groups = defaultdict(list), defaultdict(list)
+        for element in old_left:
+            key = key_of(element)
+            if key is not None:
+                old_groups[key].append(element)
+        for element in new_left:
+            key = key_of(element)
+            if key is not None:
+                new_groups[key].append(element)
+        used_old, used_new = set(), set()
+        for key, olds in old_groups.items():
+            news = new_groups.get(key, [])
+            # Only a one-to-one key is a safe match; duplicates stay unmatched.
+            if len(olds) == 1 and len(news) == 1:
+                pairs.append((olds[0], news[0], matched_by))
+                used_old.add(olds[0].id)
+                used_new.add(news[0].id)
+        old_left = [e for e in old_left if e.id not in used_old]
+        new_left = [e for e in new_left if e.id not in used_new]
+    return pairs, old_left, new_left
+
+
+def _locator_key(locator):
+    return (locator.strategy, locator.value, locator.name)
+
+
+def _locator_label(key):
+    strategy, value, name = key
+    return f"locator.{strategy}:{value}" + (f"[{name}]" if name else "") + ".matchCount"
+
+
+def element_changes(old: Element, new: Element) -> list[FieldChange]:
+    changes = []
+    for field in ("role", "label", "text", "tag"):
+        before, after = getattr(old, field), getattr(new, field)
+        if before != after:
+            changes.append(FieldChange(field=field, before=before, after=after))
+    for name in sorted(set(old.attributes) | set(new.attributes)):
+        before, after = old.attributes.get(name), new.attributes.get(name)
+        if before != after:
+            changes.append(FieldChange(field=f"attributes.{name}", before=before, after=after))
+    old_locators = {_locator_key(loc): loc for loc in old.candidateLocators}
+    for loc in new.candidateLocators:
+        key = _locator_key(loc)
+        previous = old_locators.get(key)
+        if previous is not None and previous.matchCount != loc.matchCount:
+            changes.append(FieldChange(field=_locator_label(key),
+                                       before=previous.matchCount, after=loc.matchCount))
+    return changes
+
+
+def diff_inspections(old: Inspection, new: Inspection) -> Diff:
+    pairs, removed, added = _match(old.elements, new.elements)
+    changed, unchanged = [], 0
+    for old_element, new_element, matched_by in pairs:
+        changes = element_changes(old_element, new_element)
+        if changes:
+            changed.append(ElementChange(oldElementId=old_element.id, newElementId=new_element.id,
+                                         matchedBy=matched_by, changes=changes))
+        else:
+            unchanged += 1
+    return Diff(oldInspectionId=old.inspectionId or "", newInspectionId=new.inspectionId or "",
+                added=added, removed=removed, changed=changed, unchangedCount=unchanged)
+
+
+# ---- Repair proposals ----
+
+MATCHED_SCORE = {"id": 0.95, "test id": 0.95, "role+name": 0.9}
+PLAUSIBLE_SCORE = 0.5   # below this a candidate is not offered
+AMBIGUITY_MARGIN = 0.1  # runner-up this close to the best makes the case ambiguous
+
+
+def _primary_locator(element: Element) -> Locator | None:
+    """The locator a test would use: first unique one, else the first one."""
+    for locator in element.candidateLocators:
+        if locator.unique:
+            return locator
+    return element.candidateLocators[0] if element.candidateLocators else None
+
+
+def _still_valid(locator: Locator, element: Element) -> bool:
+    """True when the old locator is still on the element and not known to be non-unique."""
+    for candidate in element.candidateLocators:
+        if _locator_key(candidate) == _locator_key(locator):
+            return candidate.unique is not False
+    return False
+
+
+def _best_new_locator(element: Element, before: Locator) -> Locator | None:
+    """Prefer a unique locator of the same strategy, then any unique one."""
+    unique = [loc for loc in element.candidateLocators if loc.unique]
+    for loc in unique:
+        if loc.strategy == before.strategy:
+            return loc
+    return unique[0] if unique else None
+
+
+def _change_evidence(old: Element, new: Element) -> list[str]:
+    evidence = []
+    for field in ("role", "label"):
+        if getattr(old, field) == getattr(new, field):
+            evidence.append(f"{field} '{getattr(old, field)}' unchanged")
+        else:
+            evidence.append(f"{field} changed '{getattr(old, field)}' -> '{getattr(new, field)}'")
+    for name in sorted(set(old.attributes) | set(new.attributes)):
+        before, after = old.attributes.get(name), new.attributes.get(name)
+        if before != after:
+            evidence.append(f"{name} changed {before} -> {after}")
+    return evidence
+
+
+def _similarity(old: Element, new: Element) -> tuple[float, list[str]]:
+    """Deterministic score (0 to 1) and the evidence behind it."""
+    score, evidence = 0.0, []
+    if old.role == new.role:
+        score += 0.4
+        evidence.append(f"role {old.role} unchanged")
+    if old.label == new.label:
+        score += 0.3
+        evidence.append(f"label '{old.label}' unchanged")
+    else:
+        ratio = SequenceMatcher(None, old.label.lower(), new.label.lower()).ratio()
+        score += 0.3 * ratio
+        evidence.append(f"label changed '{old.label}' -> '{new.label}' (similarity {ratio:.2f})")
+    compared = [(k, v) for k, v in old.attributes.items() if k != "id"]
+    if compared:
+        same = [k for k, v in compared if new.attributes.get(k) == v]
+        score += 0.3 * len(same) / len(compared)
+        evidence.extend(f"{k}={old.attributes[k]} unchanged" for k in same)
+    else:
+        score += 0.3 * (1 if not new.attributes else 0.5)
+    return round(score, 2), evidence
+
+
+def _candidate(new_element: Element, before: Locator, score: float, evidence: list[str]):
+    locator = _best_new_locator(new_element, before)
+    if locator is None:
+        return None
+    return RepairCandidate(newElementId=new_element.id, locator=locator,
+                           score=score, evidence=evidence)
+
+
+def propose_repairs(codeId: str, codeVersion: int, locatorsUsed: list[str],
+                    old: Inspection, new: Inspection) -> list[Repair]:
+    """One repair per used element whose old locator no longer matches exactly one element.
+
+    Ambiguity is never resolved here: close candidates produce a question.
+    """
+    old_by_id = {e.id: e for e in old.elements}
+    unknown = [i for i in locatorsUsed if i not in old_by_id]
+    if unknown:
+        raise ValueError(f"Locators used by the code are not in the old inspection: {', '.join(unknown)}")
+    new_by_id = {e.id: e for e in new.elements}
+    pairs, _removed, added = _match(old.elements, new.elements)
+    matched = {o.id: (n, by) for o, n, by in pairs}
+
+    repairs = []
+    for element_id in dict.fromkeys(locatorsUsed):
+        old_element = old_by_id[element_id]
+        before = _primary_locator(old_element)
+        if before is None:
+            continue
+        pair = matched.get(element_id)
+        if pair and _still_valid(before, pair[0]):
+            continue  # still matches exactly one element, nothing to repair
+        candidates = []
+        if pair:
+            new_element, matched_by = pair
+            candidate = _candidate(new_element, before, MATCHED_SCORE[matched_by],
+                                   [f"matched by {matched_by}"] + _change_evidence(old_element, new_element))
+            if candidate:
+                candidates.append(candidate)
+        else:
+            for new_element in added:
+                score, evidence = _similarity(old_element, new_element)
+                if score >= PLAUSIBLE_SCORE:
+                    candidate = _candidate(new_element, before, score, evidence)
+                    if candidate:
+                        candidates.append(candidate)
+            candidates.sort(key=lambda c: (-c.score, c.newElementId))
+        status, question = "proposed", None
+        if not candidates:
+            status = "no_candidate"
+        elif len(candidates) > 1 and candidates[0].score - candidates[1].score <= AMBIGUITY_MARGIN:
+            status = "needs_clarification"
+            options = " or ".join(f"'{c.locator.name or c.locator.value}' ({c.newElementId})" for c in candidates)
+            question = (f"The locator for '{old_element.label}' no longer matches exactly one element. "
+                        f"Which one is it now: {options}?")
+        else:
+            candidates = candidates[:1]  # one clearly best candidate
+        repairs.append(Repair(codeId=codeId, codeVersion=codeVersion,
+                              oldInspectionId=old.inspectionId or "", newInspectionId=new.inspectionId or "",
+                              oldElementId=element_id, locatorBefore=before, status=status,
+                              candidates=candidates, question=question))
+    return repairs

@@ -98,3 +98,55 @@ class ModelResponse(BaseModel):
     fallbackUsed: bool = False
     fallbackReason: str | None = None
     logId: int | None = None
+
+# ---- Phase 2, slice D: assisted maintenance (owner: P4) ----
+
+class FieldChange(BaseModel):
+    field: str  # role, label, text, attributes.<name>, or locator.matchCount
+    before: object | None = None
+    after: object | None = None
+
+class ElementChange(BaseModel):
+    oldElementId: str
+    newElementId: str
+    matchedBy: str  # attribute id, test id, or role+name
+    changes: list[FieldChange]
+
+class Diff(BaseModel):
+    oldInspectionId: str
+    newInspectionId: str
+    added: list[Element] = []     # only in the new snapshot
+    removed: list[Element] = []   # only in the old snapshot
+    changed: list[ElementChange] = []
+    unchangedCount: int = 0
+
+class RepairCandidate(BaseModel):
+    newElementId: str
+    locator: Locator              # proposed replacement, must be unique in the new snapshot
+    score: float = Field(ge=0, le=1)  # deterministic ranking score
+    evidence: list[str]           # e.g. "label 'Email' unchanged", "id changed email -> user-email"
+
+class Repair(BaseModel):
+    repairId: str | None = None
+    codeId: str
+    codeVersion: int              # code version the repair was proposed against
+    oldInspectionId: str
+    newInspectionId: str
+    oldElementId: str
+    locatorBefore: Locator
+    # proposed: one clear candidate; needs_clarification: several plausible;
+    # no_candidate: element removed (no fake repair); approved/rejected: tester decision; applied: new code version exists.
+    status: str = "proposed"
+    candidates: list[RepairCandidate] = []
+    question: str | None = None   # set when status is needs_clarification
+    chosenElementId: str | None = None
+    locatorAfter: Locator | None = None
+    appliedCodeVersion: int | None = None
+    modelExplanation: str | None = None  # optional, labelled as a model suggestion
+
+class RepairAnswer(BaseModel):
+    chosenElementId: str  # must be one of the candidates
+
+class RescanRequest(BaseModel):
+    inspectionId: str     # the stored snapshot to compare against
+    codeId: str | None = None  # if set, repairs are proposed for this code

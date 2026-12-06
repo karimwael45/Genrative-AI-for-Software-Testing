@@ -15,3 +15,17 @@ Canonical field models are in app/schemas.py. Samples are synthetic, not demo ev
 - Locator: strategy, value, optional name, matchCount (>= 0, measured on the live page), unique. If the worker omits unique, the backend sets it to matchCount == 1.
 - Element IDs must be unique within an inspection; worker output with duplicate IDs or a negative matchCount is rejected with 400 and not stored.
 - Fields not listed here are dropped before storage. Agree on new fields in this file and app/schemas.py first.
+
+## Maintenance (Phase 2, slice D)
+POST /api/rescan accepts {inspectionId, codeId?}. Re-runs the inspector on the stored sourceUrl and scope, stores a NEW inspection (the old one is kept), and returns {newInspectionId, diff, repairs}. Tester-triggered only.
+GET /api/diff?old=&new= returns a Diff (sample-diff.json). Unknown IDs return 404.
+GET /api/repairs/{repairId} returns one Repair. GET /api/repairs?codeId= lists them.
+POST /api/repairs/{repairId}/answer accepts {chosenElementId}; only valid when status is needs_clarification and the ID is a listed candidate. Sets status to proposed with that candidate.
+POST /api/repairs/{repairId}/approve (gate G4) applies one repair. Refused with 409 unless status is proposed. Creates a new code version that changes only the locator; assertions are untouched. Sets status applied and appliedCodeVersion.
+POST /api/repairs/{repairId}/reject sets status rejected.
+Rules: a removed element yields status no_candidate with no candidates. Two or more plausible candidates yield needs_clarification and a question; the assistant never picks. Model text is optional, stored in modelExplanation and labelled as a suggestion in the UI. Candidate locators must be unique (matchCount 1) in the new snapshot.
+
+### Diff fields
+Diff: oldInspectionId, newInspectionId, added[Element], removed[Element], changed[{oldElementId, newElementId, matchedBy, changes[{field, before, after}]}], unchangedCount. Elements are matched by stable keys (id attribute, test id, role+name), not by element ID.
+### Repair fields
+Repair: repairId, codeId, codeVersion, oldInspectionId, newInspectionId, oldElementId, locatorBefore, status (proposed | needs_clarification | no_candidate | approved | rejected | applied), candidates[{newElementId, locator, score, evidence[]}], question, chosenElementId, locatorAfter, appliedCodeVersion, modelExplanation.
