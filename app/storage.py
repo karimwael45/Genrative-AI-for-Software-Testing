@@ -182,6 +182,30 @@ def get_version(artifact_type: str, artifact_id: str, version: int) -> dict:
             "version": version, "createdAt": row[1], "note": row[2], "payload": json.loads(row[3])}
 
 
+def update_version_payload(artifact_type: str, artifact_id: str, version: int, updates: dict) -> dict:
+    """Merge status or review metadata (for example approval) into one stored version.
+
+    The reviewed content itself is immutable: "source" can never be changed here. A tester's
+    edit is saved as a NEW version with save_version.
+    """
+    _check_type(artifact_type)
+    if "source" in updates:
+        raise ValueError("A stored version's source cannot be changed; save a new version instead")
+    with connect() as db:
+        row = db.execute(
+            "SELECT payload FROM artifact_versions WHERE artifact_type = ? AND artifact_id = ? AND version = ?",
+            (artifact_type, artifact_id, version),
+        ).fetchone()
+        if not row:
+            raise FileNotFoundError("Version not found")
+        payload = {**json.loads(row[0]), **updates}
+        db.execute(
+            "UPDATE artifact_versions SET payload = ? WHERE artifact_type = ? AND artifact_id = ? AND version = ?",
+            (json.dumps(payload), artifact_type, artifact_id, version),
+        )
+    return get_version(artifact_type, artifact_id, version)
+
+
 # ---------- Repairs (Phase 2, maintenance) ----------
 
 # Allowed status moves. update_repair enforces them, so gate G4 also holds below the routes.

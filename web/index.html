@@ -7,8 +7,10 @@
   <title>Web Testing Assistant</title>
   <link rel="stylesheet" href="/web/style.css">
   <link rel="stylesheet" href="/web/maintenance.css">
+  <link rel="stylesheet" href="/web/code.css">
   <script src="/web/app.js" defer></script>
   <script src="/web/maintenance.js" defer></script>
+  <script src="/web/code.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -185,6 +187,55 @@
       </form>
       <p id="maintenance-status" class="status" role="status" aria-atomic="true"></p>
       <div id="maintenance-results" class="maintenance-results" hidden></div>
+    </section>
+    <section id="code-panel" class="panel code-panel" aria-labelledby="code-heading">
+      <h2 id="code-heading">Test code: generate, review and approve</h2>
+      <p class="hint">Code is generated only from an approved test plan. Review it and the validation report; nothing runs until you approve execution separately.</p>
+      <form id="code-form">
+        <label class="field-label" for="code-plan-id">Approved test plan ID</label>
+        <input id="code-plan-id" type="text" spellcheck="false" autocomplete="off" required placeholder="e.g. plan-1">
+        <button class="button primary" type="submit">Generate code</button>
+      </form>
+      <p id="code-status-line" class="status" role="status" aria-atomic="true"></p>
+      <div id="code-results" class="code-results" hidden>
+        <div class="code-head">
+          <h3 id="code-title"></h3>
+          <span id="code-badge" class="code-status"></span>
+          <span id="code-created-by" class="hint"></span>
+        </div>
+        <p id="code-usage" class="hint" hidden></p>
+        <div id="code-warnings" hidden></div>
+        <div id="code-changes" hidden></div>
+        <div id="code-validation"></div>
+        <label class="field-label" for="code-source">Generated code (editable; saving adds a new version)</label>
+        <textarea id="code-source" spellcheck="false" aria-describedby="code-validation"></textarea>
+        <div class="code-actions">
+          <button id="save-code" class="button secondary" type="button">Save edit as new version</button>
+          <button id="approve-code" class="button primary" type="button">Approve code (G2)</button>
+          <label class="field-label" for="code-version">History</label>
+          <select id="code-version"></select>
+          <button id="load-version" class="button secondary" type="button">Show version</button>
+        </div>
+        <div class="revise-box">
+          <label class="field-label" for="revise-feedback">Feedback for a revision</label>
+          <textarea id="revise-feedback" rows="3" placeholder="e.g. Also check that the Sign in button is enabled"></textarea>
+          <label class="field-label" for="revise-failure">Failure details from a run (optional)</label>
+          <textarea id="revise-failure" rows="3"></textarea>
+          <button id="revise-code" class="button secondary" type="button">Ask for a revision</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="usage-panel" class="panel usage-panel" aria-labelledby="usage-heading">
+      <h2 id="usage-heading">Model usage and timing</h2>
+      <p class="hint">Model response time is shown on its own, never mixed with browser or test time. Reused (cached) results are listed but left out of every average.</p>
+      <form id="usage-form">
+        <label class="field-label" for="usage-inspection-id">Inspection ID (optional, to see one page)</label>
+        <input id="usage-inspection-id" type="text" spellcheck="false" autocomplete="off">
+        <button class="button secondary" type="submit">Refresh</button>
+      </form>
+      <p id="usage-status" class="status" role="status"></p>
+      <div id="usage-body" class="code-results"></div>
     </section>
   </main>
 </body>

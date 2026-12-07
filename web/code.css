@@ -1,0 +1,26 @@
+/* Test code and usage panels (slice B). Uses the variables from style.css. */
+.code-panel, .usage-panel { margin-top: 1.5rem; }
+.code-panel form, .usage-panel form { display: grid; gap: .5rem; max-width: 36rem; }
+.code-panel form .button, .usage-panel form .button { justify-self: start; margin-top: .5rem; }
+.code-results { margin-top: 1.25rem; display: grid; gap: 1rem; }
+.code-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.code-head h3 { font-size: 1.05rem; }
+.code-status { border-radius: 999px; padding: .1rem .7rem; border: 1px solid var(--edge); font-size: .8rem; }
+.code-status[data-status="approved"] { color: var(--green); border-color: var(--green); }
+.code-status[data-status="draft"] { color: var(--warning); }
+#code-source { width: 100%; min-height: 22rem; font-family: ui-monospace, Consolas, monospace; font-size: .85rem; line-height: 1.45; white-space: pre; tab-size: 4; }
+.code-actions { display: flex; gap: .6rem; flex-wrap: wrap; align-items: center; }
+.code-actions select { min-width: 8rem; }
+.check-list { list-style: none; padding: 0; display: grid; gap: .35rem; }
+.check-list li { border: 1px solid var(--edge); border-radius: .6rem; background: var(--well); padding: .4rem .7rem; font-size: .875rem; overflow-wrap: anywhere; }
+.check-ok { color: var(--green); }
+.check-bad { color: var(--error); }
+.check-warn { color: var(--warning); }
+.revise-box { display: grid; gap: .5rem; max-width: 40rem; }
+.usage-table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+.usage-table th, .usage-table td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--edge); }
+.usage-table td.num, .usage-table th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.usage-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); gap: .75rem; }
+.usage-tile { border: 1px solid var(--edge); border-radius: .75rem; background: var(--well); padding: .65rem .85rem; }
+.usage-tile .tile-label { color: var(--muted); font-size: .8rem; }
+.usage-tile .tile-value { font-size: 1.15rem; font-variant-numeric: tabular-nums; }

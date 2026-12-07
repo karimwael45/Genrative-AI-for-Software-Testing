@@ -1,0 +1,20 @@
+{
+  "planId": "plan-sample",
+  "inspectionId": "(set by the backend from the inspection the plan was made from)",
+  "status": "approved",
+  "testCases": [
+    {
+      "id": "TC-1",
+      "title": "A URL outside the allowlist is refused",
+      "preconditions": ["The assistant page is open"],
+      "steps": [
+        {"action": "fill", "elementId": "el-1", "value": "https://example.com/"},
+        {"action": "click", "elementId": "el-2"}
+      ],
+      "expectedResult": "The page reports that the origin is not in the configured allowlist, and the Approved demo URL field still holds https://example.com/",
+      "requirementSource": "tester requirement: only allowlisted origins may be inspected",
+      "needsClarification": false
+    }
+  ],
+  "openQuestions": []
+}
