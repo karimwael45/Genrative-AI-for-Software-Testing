@@ -36,3 +36,26 @@ Page objects and tests use `LOCATORS["el-1"]` and never contain raw locator stri
 `CodeVersion.locatorsUsed` lists exactly the keys of `LOCATORS`.
 A repair (gate G4) changes only the entry for one element ID in `LOCATORS`, and nothing else in the source. If the entry cannot be found (for example the tester moved it by hand), the repair is refused with a clear error and the code is left unchanged.
 `contracts/sample-code.json` is the fixture. `validate_code` should check that every `LOCATORS` entry exists in the inspection.
+
+## Test implementation (Phase 2, slice B)
+POST /api/code accepts {planId, inspectionId?}. Gate G1: the test plan (a `testcases` version) must have status approved, otherwise 409 and no model call. Returns a CodeVersion plus `usage` (the model call) and `logId`. The code id is `code-<planId>`; generating again adds a new version.
+GET /api/code/{codeId}[?version=N] returns the latest (or the given) CodeVersion. Unknown code or version: 404.
+PUT /api/code/{codeId} accepts {source, note?}: the tester's edit, validated against the stored inspection and saved as a NEW draft version (`spec` becomes null because the code was edited by hand).
+POST /api/code/{codeId}/approve (gate G2) refuses with 409 and the validation report unless validation passes. Sets status approved and approvedAt on that exact version.
+POST /api/code/{codeId}/revise accepts {feedback, runResult?}. The model proposes changed steps/assertions; the result is a NEW draft version plus `assertionChanges` ({testId, added[], removed[], weakened}), `unclear` (questions for the tester), `notes`, `usage`, `logId`, `saved`. Revisions that remove or reduce assertions are flagged, never hidden. Code edited by hand returns 409 (revise needs the stored `spec`).
+GET /api/usage[?inspectionId=&sourceUrl=] returns every model call plus averages: `averageResponseTimeMs` over FRESH calls only, `cachedCalls`, `inputTokens`, `outputTokens`, `estimatedTokenCalls`, `fallbackCalls`, `byKind` (inspect_assist, codegen, revise), `byPage`, `session` (since server start) and, with inspectionId, `browserTimeMs.inspection`. Model time and browser time are never added together.
+
+### CodeVersion fields
+codeId, planId, inspectionId, version, status (draft | approved), source, locatorsUsed (exactly the keys of LOCATORS), validation, warnings[], spec (steps and assertions the source was rendered from, or null after a hand edit), createdBy (model | tester | revision | repair), approvedAt.
+validation: {syntaxOk, syntaxError?, blockedConstructs[], problems[], locatorReport[{elementId, status, message}], ok}. locatorReport status: ok | unknown_element | not_observed | not_unique | invalid | unchecked. `ok` is true only when the syntax is valid, nothing is blocked, there are no problems and every locator is ok.
+
+### What the generated code looks like (for the runner)
+- It is a pytest module using the `page` fixture (pytest-playwright) and `playwright.sync_api.expect`.
+- `BASE_URL` is the inspected page URL (an allowed origin). Every test starts with `page.goto(BASE_URL)` through the page object.
+- All locators are in the LOCATORS table; `find(page, "el-1")` builds the locator. Tests contain no raw locator strings.
+- Imports are limited to playwright, re and pytest. `validate_code` blocks eval/exec/open, dunder access, `page.evaluate`, `route`, `set_input_files`, new browsers/contexts, and `goto` to anything but BASE_URL or a literal URL on an allowed origin.
+- Assertions come from the approved plan's expected results. A test case with no checkable assertion is skipped and reported (`spec.skipped`, `warnings`), never emitted as a test that cannot fail.
+
+### What the plan must contain (for the test-design slice)
+testCases[]: id, title, steps[{action: fill|select|click|check|navigate, elementId, value?}], expectedResult, needsClarification. Optional `assertions[{kind, elementId?, text?}]` per case; when present the model is not called for that case. Kinds: visible, hidden, enabled, disabled, checked, text_contains, value, url_contains, text_visible. `contracts/sample-plan.json` is the fixture.
+

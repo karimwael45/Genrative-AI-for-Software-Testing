@@ -47,6 +47,11 @@ Inspections and model calls are stored in `data/assistant.sqlite3` (git-ignored)
 | `GET /api/inspections/{id}` | Return a stored inspection. |
 | `POST /api/assist` | `{inspectionId, elementIds, goal, clarificationAnswer?}`: grounded model suggestion and usage. |
 | `GET /api/logs` | Per-call model usage and the average fresh response time. |
+| `POST /api/code` | `{planId}`: generate Page Object Model Playwright code from an **approved** test plan (gate G1). |
+| `GET/PUT /api/code/{id}` | Read a code version (`?version=N`); save a tester's edit as a new draft version. |
+| `POST /api/code/{id}/approve` | Gate G2: approve code that passes validation. |
+| `POST /api/code/{id}/revise` | `{feedback, runResult?}`: revise the tests; removed assertions are flagged. |
+| `GET /api/usage` | Every model call with tokens and model time, averages per kind, page and session (fresh calls only). |
 
 Request and response details: [`contracts/api.md`](contracts/api.md). Canonical models: `app/schemas.py`.
 
@@ -60,7 +65,7 @@ Request and response details: [`contracts/api.md`](contracts/api.md). Canonical 
 - `contracts/`: API contract and synthetic samples.
 - `docs/`: design document, sections and diagrams.
 - `evidence/`: sample inspection output, model usage log and screenshots.
-- `tests/`: unit and API tests (67).
+- `tests/`: unit and API tests.
 - `data/`: git-ignored runtime database and runner working folder.
 
 ## Implementation status
@@ -97,6 +102,7 @@ Setup:
 1. Copy `.env.example` to `.env` and paste your key (for example `GROQ_API_KEY=...` from console.groq.com). Never commit it.
 2. Check the setup without the UI or browser: `python -m model.cli --goal "Check invalid email handling" --ids el-1 el-2` (element IDs are separated by spaces, not commas). Add `--provider ollama` to force a provider, and `--answer "..."` to reply to a clarification question.
 3. Save evidence from a real inspection: `python -m model.cli --inspection evidence/inspection_output.json --goal "..." --ids <id1> <id2> --save evidence/model_usage_log.json`
+4. Try code generation without the UI: `python -m model.codegen_cli --inspection evidence/inspection_output.json --plan contracts/sample-plan.json` (add `--provider ollama` to force one provider, `--out generated_test.py` to save the code, `--seed plan-1` to store the plan so the UI can generate from plan ID `plan-1`; seeding is a development shortcut and only accepts an already approved plan file).
 
 ## Tests and evidence
 

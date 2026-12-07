@@ -1,0 +1,20 @@
+{
+  "planId": "plan-sample",
+  "inspectionId": "(set by the backend)",
+  "status": "approved",
+  "testCases": [
+    {
+      "id": "TC-1",
+      "title": "A malformed URL is refused",
+      "preconditions": ["The assistant page is open"],
+      "steps": [
+        {"action": "fill", "elementId": "el-1", "value": "not-a-url"},
+        {"action": "click", "elementId": "el-2"}
+      ],
+      "expectedResult": "The page shows an error and does not start an inspection",
+      "requirementSource": "tester requirement",
+      "needsClarification": false
+    }
+  ],
+  "openQuestions": []
+}

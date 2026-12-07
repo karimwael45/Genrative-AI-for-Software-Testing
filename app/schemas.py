@@ -150,3 +150,17 @@ class RepairAnswer(BaseModel):
 class RescanRequest(BaseModel):
     inspectionId: str     # the stored snapshot to compare against
     codeId: str | None = None  # if set, repairs are proposed for this code
+
+# ---- Phase 2, slice B: test implementation and usage (owner: P3) ----
+
+class CodeRequest(BaseModel):
+    planId: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")  # an APPROVED test plan (gate G1)
+    inspectionId: str | None = None  # defaults to the inspection the plan was made from
+
+class CodeEdit(BaseModel):
+    source: str = Field(min_length=1, max_length=100_000)
+    note: str | None = Field(default=None, max_length=200)
+
+class CodeRevise(BaseModel):
+    feedback: str = Field(min_length=1, max_length=1000)  # the tester's feedback
+    runResult: str | None = Field(default=None, max_length=4000)  # failure details of a run, if any
