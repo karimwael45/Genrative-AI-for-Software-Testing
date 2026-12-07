@@ -126,7 +126,7 @@ def approve_repair(repair_id: str):
         try:
             saved = storage.save_version(
                 "code", repair["codeId"], {**code, "source": source, "version": version + 1, "status": "approved"},
-                note=f"Repair {repair_id}: locator of {repair['oldElementId']}")
+                note=f"Repair {repair_id}: locator of {repair['oldElementId']}", base_version=version)
         except Exception:
             storage.update_repair(repair_id, {"status": "proposed"}, "approved")
             raise
@@ -134,5 +134,5 @@ def approve_repair(repair_id: str):
                                      "approved")
     except FileNotFoundError as exc:
         return error(404, str(exc))
-    except (storage.RepairStatusConflict, RepairApplyError) as exc:
+    except (storage.RepairStatusConflict, storage.VersionConflict, RepairApplyError) as exc:
         return error(409, str(exc))

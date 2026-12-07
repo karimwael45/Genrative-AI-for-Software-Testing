@@ -31,8 +31,7 @@ def _log_usage(usage: dict | None, inspection: dict, goal: str, **ids) -> int | 
 
 
 def _save(code_id: str, payload: dict, note: str) -> dict:
-    version = (storage.list_versions("code", code_id) or [{"version": 0}])[-1]["version"] + 1
-    saved = storage.save_version("code", code_id, {**payload, "codeId": code_id, "version": version}, note=note)
+    saved = storage.save_version("code", code_id, {**payload, "codeId": code_id}, note=note, stamp_version=True)
     return saved["payload"]
 
 
@@ -40,14 +39,15 @@ def _save(code_id: str, payload: dict, note: str) -> dict:
 def create_code(body: CodeRequest):
     """Generate code from an APPROVED test plan (gate G1). Regenerating adds a new version."""
     try:
-        versions = storage.list_versions("testcases", body.planId)
-        if not versions:
-            return error(404, "Test plan not found")
-        plan = storage.get_version("testcases", body.planId, versions[-1]["version"])["payload"]
+        plan = storage.get_version("testcases", body.planId)["payload"]
         if plan.get("status") != "approved":
             return error(409, "The test plan is not approved yet (gate G1); approve it before generating code")
+        if plan.get("inspectionId") and body.inspectionId and body.inspectionId != plan["inspectionId"]:
+            return error(409, "Use the inspection attached to the approved test plan")
         inspection = storage.load_inspection(body.inspectionId or plan.get("inspectionId") or "")
-    except (FileNotFoundError, ValueError):
+    except FileNotFoundError as exc:
+        return error(404, "Test plan not found" if str(exc) == "Version not found" else "Inspection not found")
+    except ValueError:
         return error(404, "Inspection not found")
     plan = {**plan, "planId": body.planId}
     try:
@@ -96,18 +96,23 @@ def edit_code(code_id: str, body: CodeEdit):
 
 
 @router.post("/api/code/{code_id}/approve")
-def approve_code(code_id: str):
+def approve_code(code_id: str, version: int | None = None):
     """Gate G2: only code that passes validation can be approved, and only the tester can approve it."""
     try:
         number, current = latest_version(code_id)
+        if version is not None and number != version:
+            return error(409, "The code changed since review. Reload the latest version.")
         inspection = storage.load_inspection(current["inspectionId"])
     except (FileNotFoundError, ValueError, KeyError):
         return error(404, "Code or inspection not found")
     validation = validate_code(current["source"], inspection)
     if not validation["ok"]:
         return error(409, "The code does not pass validation; fix it before approving", validation=validation)
-    return storage.update_version_payload("code", code_id, number, {
-        "status": "approved", "approvedAt": storage.now(), "validation": validation})["payload"]
+    try:
+        return storage.update_version_payload("code", code_id, number, {
+            "status": "approved", "approvedAt": storage.now(), "validation": validation}, require_latest=True)["payload"]
+    except storage.VersionConflict as exc:
+        return error(409, str(exc))
 
 
 @router.post("/api/code/{code_id}/revise")

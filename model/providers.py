@@ -40,6 +40,15 @@ class ProviderResult:
     # Providers tried before this one answered, as "name: reason".
     failed_before: list[str] = field(default_factory=list)
 
+    def usage(self, kind: str, output_valid: bool) -> dict:
+        return {
+            "kind": kind, "provider": self.provider, "model": self.model,
+            "inputTokens": self.input_tokens, "outputTokens": self.output_tokens,
+            "tokenCountsEstimated": self.tokens_estimated, "responseTimeMs": self.response_time_ms,
+            "cached": False, "outputValid": output_valid, "fallbackUsed": bool(self.failed_before),
+            "fallbackReason": " | ".join(self.failed_before) or None,
+        }
+
 
 # ---------------------------------------------------------------- helpers
 

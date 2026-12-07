@@ -1,0 +1,63 @@
+.design-panel { margin-top: 1.5rem; }
+.plan-fields { margin-block: .8rem; }
+.plan-fields > .button { margin-top: .65rem; }
+.plan-load, .plan-actions, .history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .5rem;
+}
+.plan-load { align-items: center; }
+.plan-load .field-label { margin: 0; }
+.plan-load input { flex: 1 1 16rem; }
+.plan-load > .button { margin: 0; }
+.plan-results {
+  border-top: 1px solid var(--edge);
+  margin-top: 1rem;
+  padding-top: 1rem;
+  overflow-wrap: anywhere;
+}
+.plan-results .section-heading { margin-bottom: 0; }
+.plan-card, .plan-questions, .artifact-history {
+  border: 1px solid var(--edge);
+  border-radius: 1rem;
+  background: var(--well);
+  padding: .85rem;
+  margin-top: .75rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.plan-card label, .plan-questions label { margin-top: .65rem; }
+.plan-card :is(input[type="text"], select) { width: 100%; min-width: 0; }
+.plan-step {
+  margin-top: .75rem;
+  padding: .55rem .75rem .75rem;
+  border: 1px solid var(--edge);
+  border-radius: .65rem;
+}
+.plan-step legend { padding-inline: .3rem; font-size: .875rem; }
+.plan-step-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0 .55rem;
+}
+.plan-flag { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: .875rem; }
+.plan-flag input { accent-color: var(--green); }
+.plan-actions { margin-top: .75rem; align-items: center; }
+.plan-actions button, .history-actions button { white-space: normal; }
+.plan-link { color: var(--green); padding: .625rem .25rem; }
+.artifact-history summary { padding-block: .4rem; cursor: pointer; font-weight: 650; }
+.history-actions label { display: grid; gap: .2rem; font-size: .875rem; }
+.history-actions select { max-width: 100%; }
+.history-list { list-style: none; padding: 0; margin-block: .55rem; color: var(--muted); font-size: .875rem; }
+.history-diff {
+  max-height: 26rem;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border-radius: .65rem;
+  padding: .75rem;
+}
+.history-diff [data-change="add"] { color: var(--green); }
+.history-diff [data-change="remove"] { color: var(--error); }

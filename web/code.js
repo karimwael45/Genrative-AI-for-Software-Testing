@@ -13,11 +13,11 @@
   // Buttons depend on the state: nothing while busy, and history (an old version) is read-only.
   function syncButtons() {
     const readOnly = !current || current.version < latest;
+    const dirty = current && $("code-source").value !== current.source;
     form.querySelector("button").disabled = busy;
-    $("load-version").disabled = busy || !current;
     $("save-code").disabled = busy || readOnly;
-    $("revise-code").disabled = busy || readOnly;
-    $("approve-code").disabled = busy || readOnly || current.status === "approved";
+    $("revise-code").disabled = busy || readOnly || dirty;
+    $("approve-code").disabled = busy || readOnly || dirty || current.status === "approved";
   }
 
   function node(tag, text, className) {
@@ -142,10 +142,17 @@
     showWarnings(code.warnings || []);
     renderChanges(extras && extras.assertionChanges);
     renderUsage(extras && extras.usage);
-    const select = $("code-version");
-    select.replaceChildren();
-    for (let v = latest; v >= 1; v--) select.append(new Option("version " + v, String(v)));
-    select.value = String(code.version);
+    mountArtifactHistory($("code-history"), {
+      type: "code", artifactId: code.codeId, canAct: () => !busy && canReplaceCode(),
+      onView: async (version) => {
+        show(await api("/api/code/" + encodeURIComponent(code.codeId) + "?version=" + version));
+        setStatus(version < latest ? "Showing historical version " + version + "." : "Showing the latest version.");
+      },
+      onRestore: (restored) => {
+        show(restored);
+        setStatus("Version " + restored.version + " restored as a draft.", "success");
+      },
+    });
     $("usage-inspection-id").value = code.inspectionId || "";
     syncButtons();
     refreshUsage();
@@ -162,16 +169,18 @@
     });
   });
 
-  $("load-version").addEventListener("click", () => {
-    if (!current) return;
-    run("Loading version...", async () => {
-      const code = await api("/api/code/" + encodeURIComponent(current.codeId) +
-        "?version=" + encodeURIComponent($("code-version").value));
-      show(code);
-      setStatus(code.version < latest
-        ? "Showing version " + code.version + " of " + latest + ". Older versions are read-only history."
-        : "Showing the latest version.");
-    });
+  function canReplaceCode() {
+    return !current || $("code-source").value === current.source || window.confirm("Discard your unsaved code edits?");
+  }
+  $("code-source").addEventListener("input", syncButtons);
+
+  document.addEventListener("code:restore-request", (event) => {
+    if (current?.codeId === event.detail.codeId && (busy || !canReplaceCode())) event.preventDefault();
+  });
+  document.addEventListener("code:restored", (event) => {
+    if (current?.codeId !== event.detail.codeId) return;
+    show(event.detail);
+    setStatus("Version " + event.detail.version + " restored as a draft in Maintenance.", "success");
   });
 
   $("save-code").addEventListener("click", () => {
@@ -188,7 +197,8 @@
   $("approve-code").addEventListener("click", () => {
     if (!current) return;
     run("Approving...", async () => {
-      const code = await api("/api/code/" + encodeURIComponent(current.codeId) + "/approve", { method: "POST" });
+      const code = await api("/api/code/" + encodeURIComponent(current.codeId) + "/approve?version=" + current.version,
+        { method: "POST" });
       show(code);
       setStatus("Approved (gate G2). Execution still needs its own approval.", "success");
     });
@@ -279,5 +289,6 @@
   }
 
   usageForm.addEventListener("submit", (event) => { event.preventDefault(); refreshUsage(); });
+  document.addEventListener("model:usage", refreshUsage);
   refreshUsage();
 })();

@@ -60,3 +60,20 @@ validation: {syntaxOk, syntaxError?, blockedConstructs[], problems[], locatorRep
 testCases[]: id, title, steps[{action: fill|select|click|check|navigate, elementId, value?}], expectedResult, needsClarification. Optional `assertions[{kind, elementId?, text?}]` per case; when present the model is not called for that case. Kinds: visible, hidden, enabled, disabled, checked, text_contains, value, url_contains, text_visible. `contracts/sample-plan.json` is the fixture.
 An assertion may cite any observed element that has a unique locator, not only the ones the steps touch. The inspection is a snapshot taken BEFORE the steps run, so an element that appears only as a result of them (an error message, a banner) has no element ID: such an outcome is checked with text_visible or url_contains. Write expected results with the wording the page is expected to show, so there is something grounded to check.
 
+## Test design (Phase 2, slice A)
+
+- `POST /api/plans` accepts `{inspectionId, elementIds, requirements}` and creates a draft. Only selected elements from the saved inspection enter the prompt. Returns TestPlan plus `usage` and `logId`.
+- `GET /api/plans/{planId}[?version=N]` reads the latest plan or a specific historical version.
+- `PUT /api/plans/{planId}` accepts `{baseVersion, requirements, testCases, openQuestions}` and creates a new draft from the tester's edits. The inspection and selected IDs are preserved.
+- `POST /api/plans/{planId}/clarify` accepts `{baseVersion, answers}`, where `answers` maps one or more outstanding question strings to the tester's answers. The model revises the draft using the recorded answers and remaining questions. Returns TestPlan plus `usage` and `logId`.
+- `POST /api/plans/{planId}/approve` accepts `{baseVersion}`. Approves the reviewed version (G1). Returns 409 if the plan has changed, contains unresolved questions or expectations, has no cases, or uses a target without a unique observed locator. Editing or restoring creates a draft that needs fresh approval.
+
+TestPlan fields are `planId`, `inspectionId`, `elementIds[]`, `requirements`, `testCases[]`, `openQuestions[]`, `answers` (map), `status` (draft or approved), `version`, `approvedAt`. A case includes `preconditions[]` and `requirementSource` alongside the code-generation fields above. Steps may also record `expectedResult` and `needsClarification`. Unknown or unselected element IDs are refused. Model-generated unresolved results are left blank. Invalid model output returns 422 and a usage log ID. The offline mock returns a labeled empty draft for manual editing.
+
+## Artifact history
+
+- `GET /api/versions?type=testcases|code&artifactId=...` returns `{versions:[{versionId, artifactType, artifactId, version, createdAt, note}]}`, oldest first.
+- `GET /api/versions/diff?type=...&artifactId=...&a=N&b=N` returns `{diff}` with unified text differences between two versions. For code this compares the source, including locator repairs. For plans this compares the plan contents, excluding version and approval metadata.
+- `POST /api/versions/restore` accepts `{type, artifactId, version, baseVersion?}` and returns the new version record including `payload`. The new version uses the selected content and starts as a draft for fresh review. When given, `baseVersion` must match the latest version (409 if it changed). A missing version returns 404.
+- The code approval screen can pass `?version=N` to approve the exact code it reviewed. Code generated for a plan stays tied to that plan's inspection.
+

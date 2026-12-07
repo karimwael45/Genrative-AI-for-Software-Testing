@@ -8,7 +8,10 @@
   <link rel="stylesheet" href="/web/style.css">
   <link rel="stylesheet" href="/web/maintenance.css">
   <link rel="stylesheet" href="/web/code.css">
+  <link rel="stylesheet" href="/web/design.css">
   <script src="/web/app.js" defer></script>
+  <script src="/web/versions.js" defer></script>
+  <script src="/web/design.js" defer></script>
   <script src="/web/maintenance.js" defer></script>
   <script src="/web/code.js" defer></script>
 </head>
@@ -174,19 +177,49 @@
       </section>
     </div>
 
-    <section id="maintenance-panel" class="panel maintenance-panel" aria-labelledby="maintenance-heading">
-      <h2 id="maintenance-heading">Maintenance: rescan and repair</h2>
-      <p class="hint">Rescan the page after it changed. Nothing in the test code changes until you approve a repair.</p>
-      <p id="maintenance-mock" class="notice mock-notice" hidden>MOCK data from sample-diff.json, not a real rescan</p>
-      <form id="rescan-form">
-        <label class="field-label" for="rescan-inspection-id">Inspection ID (the scan to compare against)</label>
-        <input id="rescan-inspection-id" type="text" spellcheck="false" autocomplete="off" required>
-        <label class="field-label" for="rescan-code-id">Code ID (optional, to get repair proposals)</label>
-        <input id="rescan-code-id" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. code-sample">
-        <button id="rescan-button" class="button primary" type="submit">Rescan page</button>
+    <section id="design-panel" class="panel design-panel" aria-labelledby="design-heading">
+      <h2 id="design-heading">Test plan</h2>
+      <form id="plan-create">
+        <fieldset class="plan-fields">
+          <legend class="visually-hidden">New test plan</legend>
+          <label class="field-label" for="plan-requirements">Testing requirements</label>
+          <textarea id="plan-requirements" rows="3" maxlength="6000" required
+                    placeholder="Describe what the tester should do and what the page should show."></textarea>
+          <p id="plan-selection" class="hint">Inspect a page and select the elements you want to use.</p>
+          <button id="plan-generate" class="button primary" type="submit" disabled>Draft test plan</button>
+        </fieldset>
       </form>
-      <p id="maintenance-status" class="status" role="status" aria-atomic="true"></p>
-      <div id="maintenance-results" class="maintenance-results" hidden></div>
+      <form id="plan-load">
+        <fieldset class="plan-load plan-fields">
+          <legend class="visually-hidden">Open a saved plan</legend>
+          <label class="field-label" for="plan-load-id">Saved plan ID</label>
+          <input id="plan-load-id" type="text" pattern="[A-Za-z0-9_\-]{1,64}" autocomplete="off" spellcheck="false" required>
+          <button class="button secondary" type="submit">Open plan</button>
+        </fieldset>
+      </form>
+      <p id="plan-status" class="status" role="status" aria-atomic="true"></p>
+      <div id="plan-results" class="plan-results" hidden>
+        <div class="section-heading">
+          <h3 id="plan-version-title"></h3>
+          <span id="plan-badge" class="code-status"></span>
+        </div>
+        <p id="plan-identity" class="hint"></p>
+        <p id="plan-usage" class="hint" hidden></p>
+        <fieldset id="plan-editor" class="plan-fields">
+          <legend class="visually-hidden">Review and edit the test plan</legend>
+          <label class="field-label" for="plan-requirements-edit">Requirements for this plan</label>
+          <textarea id="plan-requirements-edit" rows="3" maxlength="6000"></textarea>
+          <div id="plan-cases"></div>
+          <button id="plan-add-case" class="button secondary" type="button">Add test case</button>
+          <div id="plan-questions" hidden></div>
+          <div class="plan-actions">
+            <button id="plan-save" class="button secondary" type="button">Save as new draft</button>
+            <button id="plan-approve" class="button primary" type="button">Approve plan (G1)</button>
+            <a id="plan-to-code" class="plan-link" href="#code-panel" hidden>Review test code ↓</a>
+          </div>
+        </fieldset>
+        <div id="plan-history"></div>
+      </div>
     </section>
     <section id="code-panel" class="panel code-panel" aria-labelledby="code-heading">
       <h2 id="code-heading">Test code: generate, review and approve</h2>
@@ -212,10 +245,8 @@
         <div class="code-actions">
           <button id="save-code" class="button secondary" type="button">Save edit as new version</button>
           <button id="approve-code" class="button primary" type="button">Approve code (G2)</button>
-          <label class="field-label" for="code-version">History</label>
-          <select id="code-version"></select>
-          <button id="load-version" class="button secondary" type="button">Show version</button>
         </div>
+        <div id="code-history"></div>
         <div class="revise-box">
           <label class="field-label" for="revise-feedback">Feedback for a revision</label>
           <textarea id="revise-feedback" rows="3" placeholder="e.g. Also check that the Sign in button is enabled"></textarea>
@@ -224,6 +255,22 @@
           <button id="revise-code" class="button secondary" type="button">Ask for a revision</button>
         </div>
       </div>
+    </section>
+
+    <section id="maintenance-panel" class="panel maintenance-panel" aria-labelledby="maintenance-heading">
+      <h2 id="maintenance-heading">Maintenance: rescan and repair</h2>
+      <p class="hint">Rescan the page after it changed. Nothing in the test code changes until you approve a repair.</p>
+      <p id="maintenance-mock" class="notice mock-notice" hidden>MOCK data from sample-diff.json, not a real rescan</p>
+      <form id="rescan-form">
+        <label class="field-label" for="rescan-inspection-id">Inspection ID (the scan to compare against)</label>
+        <input id="rescan-inspection-id" type="text" spellcheck="false" autocomplete="off" required>
+        <label class="field-label" for="rescan-code-id">Code ID (optional, to get repair proposals)</label>
+        <input id="rescan-code-id" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. code-sample">
+        <button id="rescan-button" class="button primary" type="submit">Rescan page</button>
+      </form>
+      <p id="maintenance-status" class="status" role="status" aria-atomic="true"></p>
+      <div id="maintenance-results" class="maintenance-results" hidden></div>
+      <div id="repair-history"></div>
     </section>
 
     <section id="usage-panel" class="panel usage-panel" aria-labelledby="usage-heading">

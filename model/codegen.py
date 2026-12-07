@@ -65,16 +65,6 @@ def pick_locator(element: dict) -> dict | None:
     return None
 
 
-def _usage(result, kind: str, output_valid: bool) -> dict:
-    return {
-        "kind": kind, "provider": result.provider, "model": result.model,
-        "inputTokens": result.input_tokens, "outputTokens": result.output_tokens,
-        "tokenCountsEstimated": result.tokens_estimated, "responseTimeMs": result.response_time_ms,
-        "cached": False, "outputValid": output_valid, "fallbackUsed": bool(result.failed_before),
-        "fallbackReason": " | ".join(result.failed_before) or None,
-    }
-
-
 def _clean_step(step, elements: dict, base_url: str) -> tuple[dict | None, str | None]:
     """Validate one step. Returns (clean step, None) or (None, reason)."""
     if not isinstance(step, dict):
@@ -143,11 +133,11 @@ def _call_model(prompt_file: str, user: str, cfg: dict, kind: str) -> tuple[dict
     system = (PROMPT_DIR / prompt_file).read_text(encoding="utf-8")
     result = complete(system, user, cfg)
     if result.provider == "mock":
-        return None, _usage(result, kind, False), MOCK_REASON
+        return None, result.usage(kind, False), MOCK_REASON
     try:
-        return parse_model_json(result.text), _usage(result, kind, True), None
+        return parse_model_json(result.text), result.usage(kind, True), None
     except ValueError:
-        return None, _usage(result, kind, False), "The model reply was not valid JSON; no assertions were taken from it"
+        return None, result.usage(kind, False), "The model reply was not valid JSON; no assertions were taken from it"
 
 
 def offered_elements(cases: list[dict], elements: dict) -> tuple[list[str], list[str]]:

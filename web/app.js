@@ -45,6 +45,7 @@ function showStatus(id, message = "", tone = "") {
 }
 
 function updateControls() {
+  document.dispatchEvent(new Event("inspection:selection"));
   const count = selectedIds().length;
   const hasGoal = Boolean(goalField.value.trim());
   const selection = byId("selection-count");

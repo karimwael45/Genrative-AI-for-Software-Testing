@@ -1,6 +1,6 @@
 # Human-in-the-Loop Web Testing Assistant
 
-A web assistant that helps a human tester inspect a web page and ask a model for grounded testing suggestions. **Phase 1** (guided inspection) is implemented: the tester inspects a page in a visible browser, reviews the findings with their locators, selects elements, states a testing goal and gets a model suggestion with usage and timing. Later phases (test design, Playwright code generation, execution, maintenance) are described in the design document.
+A web assistant for guided inspection and test development. Testers inspect an approved page, review its elements and locators, and ask a model for grounded suggestions. In Phase 2 they can also design and approve test plans, review generated Playwright code, rescan changed pages, and compare or restore artifact versions.
 
 Python 3.10+, FastAPI, plain HTML/JavaScript, SQLite and Playwright (headed Chromium). Only free-tier or local models are used.
 
@@ -38,6 +38,15 @@ A visible desktop session is required, because the inspector runs Chromium heade
 
 Inspections and model calls are stored in `data/assistant.sqlite3` (git-ignored). A stored inspection can be reloaded without opening the browser.
 
+### Phase 2 test plans and versions
+
+1. Inspect an allowed page and select the elements the test should use.
+2. Under **Test plan**, enter the actions and expected behavior and click **Draft test plan**. Review the steps and their element IDs. Answer open questions or resolve them in your own edits.
+3. Save your edits, then click **Approve plan (G1)**. The approved plan ID fills in the code-generation form.
+4. Open **Version history** in the plan, code, or maintenance panel. Compare two versions and restore an older one as a new draft.
+
+See the [test design and history walkthrough](docs/sections/08-test-design-and-versions.md).
+
 ## API summary
 
 | Endpoint | Purpose |
@@ -47,6 +56,9 @@ Inspections and model calls are stored in `data/assistant.sqlite3` (git-ignored)
 | `GET /api/inspections/{id}` | Return a stored inspection. |
 | `POST /api/assist` | `{inspectionId, elementIds, goal, clarificationAnswer?}`: grounded model suggestion and usage. |
 | `GET /api/logs` | Per-call model usage and the average fresh response time. |
+| `POST /api/plans`, `GET/PUT /api/plans/{id}` | Draft, open, and edit grounded test cases. |
+| `POST /api/plans/{id}/clarify` and `/approve` | Record clarification answers and approve the reviewed plan (G1). |
+| `GET /api/versions`, `GET /api/versions/diff`, `POST /api/versions/restore` | View history, compare, and restore plan and code artifacts. |
 | `POST /api/code` | `{planId}`: generate Page Object Model Playwright code from an **approved** test plan (gate G1). |
 | `GET/PUT /api/code/{id}` | Read a code version (`?version=N`); save a tester's edit as a new draft version. |
 | `POST /api/code/{id}/approve` | Gate G2: approve code that passes validation. |
@@ -65,7 +77,7 @@ Request and response details: [`contracts/api.md`](contracts/api.md). Canonical 
 - `contracts/`: API contract and synthetic samples.
 - `docs/`: design document, sections and diagrams.
 - `evidence/`: sample inspection output, model usage log and screenshots.
-- `tests/`: unit and API tests.
+- `tests/`: 191 unit and API tests, including 14 for test design and artifact history.
 - `data/`: git-ignored runtime database and runner working folder.
 
 ## Implementation status
@@ -83,7 +95,7 @@ Request and response details: [`contracts/api.md`](contracts/api.md). Canonical 
 **Not done yet**
 - The runner does not block sub-requests or in-page navigation while a page loads; only the initial and final URLs are checked. It is a separate process, not an OS sandbox.
 - Evidence: `evidence/model_usage_log.json` holds real Groq (`openai/gpt-oss-20b`) calls. The demo video and screenshots are still to be added, and local Ollama and fallback runs still need to be recorded.
-- Phase 2: test design, Playwright POM generation, execution, rescan and repair, version diffs and restore.
+- Phase 2 execution and review (G3).
 
 ## Model setup
 

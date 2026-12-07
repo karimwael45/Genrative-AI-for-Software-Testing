@@ -137,15 +137,34 @@ def _check_type(artifact_type: str) -> None:
         raise ValueError(f"artifact_type must be one of {sorted(ARTIFACT_TYPES)}")
 
 
-def save_version(artifact_type: str, artifact_id: str, payload, note: str | None = None) -> dict:
+class VersionConflict(ValueError):
+    """The artifact changed after the tester opened it."""
+
+
+def _latest_number(db, artifact_type: str, artifact_id: str) -> int:
+    return db.execute(
+        "SELECT COALESCE(MAX(version), 0) FROM artifact_versions WHERE artifact_type = ? AND artifact_id = ?",
+        (artifact_type, artifact_id),
+    ).fetchone()[0]
+
+
+def _lock_versions(db) -> None:
+    if not db.in_transaction:
+        db.execute("BEGIN IMMEDIATE")
+
+
+def save_version(artifact_type: str, artifact_id: str, payload, note: str | None = None,
+                 *, base_version: int | None = None, stamp_version: bool = False) -> dict:
     """Store a new version; numbers start at 1 per artifact. Restoring = saving an old payload again."""
     _check_type(artifact_type)
     created_at = now()
     with connect() as db:
-        (latest,) = db.execute(
-            "SELECT COALESCE(MAX(version), 0) FROM artifact_versions WHERE artifact_type = ? AND artifact_id = ?",
-            (artifact_type, artifact_id),
-        ).fetchone()
+        _lock_versions(db)
+        latest = _latest_number(db, artifact_type, artifact_id)
+        if base_version is not None and latest != base_version:
+            raise VersionConflict("The artifact has changed. Reload the latest version and try again.")
+        if stamp_version:
+            payload = {**payload, "version": latest + 1}
         cursor = db.execute(
             "INSERT INTO artifact_versions (artifact_type, artifact_id, version, created_at, note, payload) "
             "VALUES (?, ?, ?, ?, ?, ?)",
@@ -168,21 +187,28 @@ def list_versions(artifact_type: str, artifact_id: str) -> list[dict]:
              "version": r[1], "createdAt": r[2], "note": r[3]} for r in rows]
 
 
-def get_version(artifact_type: str, artifact_id: str, version: int) -> dict:
+def get_version(artifact_type: str, artifact_id: str, version: int | None = None) -> dict:
+    """Read the specified version or the latest version in one query."""
     _check_type(artifact_type)
+    params = (artifact_type, artifact_id)
+    clause = " ORDER BY version DESC LIMIT 1"
+    if version is not None:
+        params += (version,)
+        clause = " AND version = ?"
     with connect() as db:
         row = db.execute(
-            "SELECT id, created_at, note, payload FROM artifact_versions "
-            "WHERE artifact_type = ? AND artifact_id = ? AND version = ?",
-            (artifact_type, artifact_id, version),
+            "SELECT id, created_at, note, payload, version FROM artifact_versions "
+            "WHERE artifact_type = ? AND artifact_id = ?" + clause,
+            params,
         ).fetchone()
     if not row:
         raise FileNotFoundError("Version not found")
     return {"versionId": row[0], "artifactType": artifact_type, "artifactId": artifact_id,
-            "version": version, "createdAt": row[1], "note": row[2], "payload": json.loads(row[3])}
+            "version": row[4], "createdAt": row[1], "note": row[2], "payload": json.loads(row[3])}
 
 
-def update_version_payload(artifact_type: str, artifact_id: str, version: int, updates: dict) -> dict:
+def update_version_payload(artifact_type: str, artifact_id: str, version: int, updates: dict,
+                           *, require_latest: bool = False) -> dict:
     """Merge status or review metadata (for example approval) into one stored version.
 
     The reviewed content itself is immutable: "source" can never be changed here. A tester's
@@ -191,7 +217,12 @@ def update_version_payload(artifact_type: str, artifact_id: str, version: int, u
     _check_type(artifact_type)
     if "source" in updates:
         raise ValueError("A stored version's source cannot be changed; save a new version instead")
+    if artifact_type == "testcases" and updates.keys() - {"status", "approvedAt"}:
+        raise ValueError("Save a new version to change the plan's contents")
     with connect() as db:
+        _lock_versions(db)
+        if require_latest and _latest_number(db, artifact_type, artifact_id) != version:
+            raise VersionConflict("The artifact has changed. Reload the latest version and try again.")
         row = db.execute(
             "SELECT payload FROM artifact_versions WHERE artifact_type = ? AND artifact_id = ? AND version = ?",
             (artifact_type, artifact_id, version),

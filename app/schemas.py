@@ -3,7 +3,9 @@
 Field names are camelCase (final team naming). Unknown fields sent by the
 runner are dropped on validation, so new fields must be added here first.
 """
-from pydantic import BaseModel, Field, field_validator, model_validator
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 
 class Scope(BaseModel):
     # Optional inspection refinement: a CSS region and/or element types.
@@ -164,3 +166,104 @@ class CodeEdit(BaseModel):
 class CodeRevise(BaseModel):
     feedback: str = Field(min_length=1, max_length=1000)  # the tester's feedback
     runResult: str | None = Field(default=None, max_length=4000)  # failure details of a run, if any
+
+
+# ---- Phase 2, slice A: test design and artifact history ----
+
+PlanId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+PlanText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=800)]
+Requirements = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=6000)]
+VersionNumber = Annotated[int, Field(ge=1)]
+ArtifactType = Literal["testcases", "code"]
+
+
+class PlanStep(BaseModel):
+    action: Literal["fill", "select", "click", "check", "navigate"]
+    elementId: PlanText
+    value: str | None = Field(default=None, max_length=2000)
+    expectedResult: str = Field(default="", max_length=300)
+    needsClarification: bool = False
+
+    @model_validator(mode="after")
+    def require_value(self):
+        if self.action in {"fill", "select", "navigate"} and self.value is None:
+            raise ValueError(f"{self.action} requires a value")
+        if self.action == "navigate" and not self.value.strip():
+            raise ValueError("navigate requires a destination")
+        return self
+
+
+class PlanAssertion(BaseModel):
+    kind: Literal["visible", "hidden", "enabled", "disabled", "checked",
+                  "text_contains", "value", "url_contains", "text_visible"]
+    elementId: PlanText | None = None
+    text: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def require_target(self):
+        if self.kind not in {"url_contains", "text_visible"} and self.elementId is None:
+            raise ValueError(f"{self.kind} requires an element ID")
+        if self.kind in {"text_contains", "value", "url_contains", "text_visible"} and self.text is None:
+            raise ValueError(f"{self.kind} requires text")
+        if self.kind in {"text_contains", "url_contains", "text_visible"} and not self.text.strip():
+            raise ValueError(f"{self.kind} requires non-empty text")
+        return self
+
+
+class PlanCase(BaseModel):
+    id: PlanId
+    title: PlanText
+    preconditions: list[PlanText] = Field(default_factory=list, max_length=12)
+    steps: list[PlanStep] = Field(min_length=1, max_length=20)
+    expectedResult: str = Field(default="", max_length=300)
+    requirementSource: str = Field(default="", max_length=800)
+    needsClarification: bool = False
+    assertions: list[PlanAssertion] = Field(default_factory=list, max_length=10)
+
+
+class PlanContent(BaseModel):
+    testCases: list[PlanCase] = Field(max_length=12)
+    openQuestions: list[PlanText] = Field(default_factory=list, max_length=24)
+
+    @field_validator("testCases")
+    @classmethod
+    def distinct_cases(cls, cases):
+        if len({case.id for case in cases}) != len(cases):
+            raise ValueError("Test case IDs must be unique")
+        return cases
+
+
+class PlanGenerate(BaseModel):
+    inspectionId: str
+    elementIds: list[PlanText] = Field(min_length=1, max_length=200)
+    requirements: Requirements
+
+
+class PlanApproval(BaseModel):
+    baseVersion: VersionNumber
+
+
+class PlanEdit(PlanContent, PlanApproval):
+    requirements: Requirements
+
+
+class PlanClarify(PlanApproval):
+    answers: dict[PlanText, PlanText] = Field(min_length=1, max_length=24)
+
+
+class TestPlan(PlanContent):
+    planId: PlanId
+    inspectionId: str
+    elementIds: list[PlanText] = Field(default_factory=list)
+    requirements: Requirements
+    answers: dict[PlanText, PlanText] = Field(default_factory=dict)
+    status: Literal["draft", "approved"] = "draft"
+    version: VersionNumber
+    approvedAt: str | None = None
+
+
+class VersionRestore(BaseModel):
+    type: ArtifactType
+    artifactId: PlanId
+    version: VersionNumber
+    baseVersion: VersionNumber | None = None

@@ -15,6 +15,7 @@
   let diff = null;
   let repairs = [];
   let busy = false;
+  let historyCodeId = "";
 
   function node(tag, text, className) {
     const el = document.createElement(tag);
@@ -196,6 +197,20 @@
     }
     repairs.forEach((r) => section.append(repairCard(r)));
     results.append(section);
+    if (!mock && historyCodeId) {
+      mountArtifactHistory($("repair-history"), {
+        type: "code", artifactId: historyCodeId,
+        canAct: () => !busy && document.dispatchEvent(new CustomEvent("code:restore-request", {
+          cancelable: true, detail: { codeId: historyCodeId },
+        })),
+        onRestore: (restored) => {
+          document.dispatchEvent(new CustomEvent("code:restored", { detail: restored }));
+          setStatus("Code version " + restored.version + " restored as a draft. Rescan to refresh repair proposals.", "success");
+        },
+      });
+    } else {
+      $("repair-history").replaceChildren();
+    }
   }
 
   // ---- Rescan (always an explicit tester action) ----
@@ -211,6 +226,7 @@
       const data = await request("/api/rescan", body);
       diff = data.diff;
       repairs = data.repairs;
+      historyCodeId = body.codeId || "";
       render();
       setStatus("Rescan complete. The previous snapshot is kept.", "success");
     } catch (error) {

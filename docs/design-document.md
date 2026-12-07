@@ -225,6 +225,8 @@ Planned for Phase 2: `runs` (approved executions, outcomes, screenshot paths) an
 
 ## 8. From inspection to generation, execution and maintenance
 
+[Phase 2 test design and artifact history](sections/08-test-design-and-versions.md) describes the plan lifecycle, gate G1, and the version tools used by design, code, and maintenance.
+
 ```mermaid
 flowchart LR
   I["1. Inspection<br/>stored snapshot<br/>(Phase 1)"] --> G["2. Generation<br/>test cases + POM code<br/>G1, G2"]

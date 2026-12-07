@@ -1,7 +1,10 @@
 {
   "planId": "plan-sample",
-  "inspectionId": "(set by the backend from the inspection the plan was made from)",
+  "inspectionId": "49769c73-14cf-42ff-8961-c806771745a0",
+  "elementIds": ["el-1", "el-2"],
+  "requirements": "Only allowlisted origins may be inspected. A refused URL remains in the Approved demo URL field.",
   "status": "approved",
+  "version": 1,
   "testCases": [
     {
       "id": "TC-1",
@@ -16,5 +19,6 @@
       "needsClarification": false
     }
   ],
-  "openQuestions": []
+  "openQuestions": [],
+  "answers": {}
 }

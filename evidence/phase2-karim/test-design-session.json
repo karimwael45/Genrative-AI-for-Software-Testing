@@ -1,0 +1,187 @@
+{
+  "setup": "Local demo email form, headed Playwright inspection, Windows CPU, llama-cpp-python 0.3.18, Qwen2.5 0.5B Instruct Q4_K_M",
+  "inspection": {
+    "inspectionId": "9885fbaa-6eb8-43d7-89d6-7ea4c9fc4744",
+    "sourceUrl": "http://localhost:8000/login",
+    "inspectedAt": "2026-12-07T19:40:53+00:00",
+    "scope": {
+      "types": [
+        "button",
+        "link",
+        "input",
+        "textarea",
+        "select",
+        "form"
+      ]
+    },
+    "inspectionTimeMs": 1740.5,
+    "elements": [
+      {
+        "id": "el-1",
+        "role": "textbox",
+        "label": "Email",
+        "attributes": {
+          "id": "email",
+          "type": "text",
+          "required": false,
+          "disabled": false,
+          "checked": false,
+          "readonly": false,
+          "multiple": false
+        },
+        "candidateLocators": [
+          {
+            "strategy": "role",
+            "value": "textbox",
+            "name": "Email",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "label",
+            "value": "Email",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "id",
+            "value": "email",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "css",
+            "value": "input[type=\"text\"]",
+            "matchCount": 1,
+            "unique": true
+          }
+        ],
+        "tag": "input",
+        "labelSource": "label[for]",
+        "text": ""
+      }
+    ]
+  },
+  "approvedPlan": {
+    "testCases": [
+      {
+        "id": "TC-1",
+        "title": "Show a validation message for a malformed email",
+        "preconditions": [
+          "The form is open."
+        ],
+        "steps": [
+          {
+            "action": "fill",
+            "elementId": "el-1",
+            "value": "invalid",
+            "expectedResult": "",
+            "needsClarification": false
+          }
+        ],
+        "expectedResult": "The page shows Enter a valid email.",
+        "requirementSource": "",
+        "needsClarification": false,
+        "assertions": []
+      }
+    ],
+    "openQuestions": [],
+    "planId": "d39689bf-bb2a-4a5e-86e7-d0ae3adc0186",
+    "inspectionId": "9885fbaa-6eb8-43d7-89d6-7ea4c9fc4744",
+    "elementIds": [
+      "el-1"
+    ],
+    "requirements": "Type invalid in Email. Expected: The page shows Enter a valid email.",
+    "answers": {
+      "What is the expected result of the test case?": "The page shows Enter a valid email."
+    },
+    "status": "approved",
+    "version": 3,
+    "approvedAt": "2026-12-07T19:41:22+00:00"
+  },
+  "restoredDraft": {
+    "testCases": [
+      {
+        "id": "TC-1",
+        "title": "Type invalid in Email",
+        "preconditions": [
+          "selectedElementIds = ['el-1']"
+        ],
+        "steps": [
+          {
+            "action": "navigate",
+            "elementId": "el-1",
+            "value": "http://localhost:8000/login",
+            "expectedResult": "",
+            "needsClarification": false
+          }
+        ],
+        "expectedResult": "",
+        "requirementSource": "",
+        "needsClarification": true,
+        "assertions": []
+      }
+    ],
+    "openQuestions": [
+      "What is the expected result of the test case?"
+    ],
+    "planId": "d39689bf-bb2a-4a5e-86e7-d0ae3adc0186",
+    "inspectionId": "9885fbaa-6eb8-43d7-89d6-7ea4c9fc4744",
+    "elementIds": [
+      "el-1"
+    ],
+    "requirements": "Type invalid in Email. Expected: The page shows Enter a valid email.",
+    "answers": {
+      "What is the expected result of the test case?": "The page shows Enter a valid email."
+    },
+    "status": "draft",
+    "version": 4,
+    "approvedAt": null
+  },
+  "modelCalls": [
+    {
+      "logId": 1,
+      "loggedAt": "2026-12-07T19:41:08+00:00",
+      "inspectionId": "9885fbaa-6eb8-43d7-89d6-7ea4c9fc4744",
+      "sourceUrl": "http://localhost:8000/login",
+      "elementIds": [
+        "el-1"
+      ],
+      "goal": "Generate test plan",
+      "planId": "d39689bf-bb2a-4a5e-86e7-d0ae3adc0186",
+      "kind": "test_design",
+      "provider": "llama.cpp",
+      "model": "qwen2.5-0.5b-instruct-q4_k_m",
+      "inputTokens": 747,
+      "outputTokens": 135,
+      "tokenCountsEstimated": false,
+      "responseTimeMs": 14347.9,
+      "cached": false,
+      "outputValid": true,
+      "fallbackUsed": false,
+      "fallbackReason": null
+    },
+    {
+      "logId": 2,
+      "loggedAt": "2026-12-07T19:41:20+00:00",
+      "inspectionId": "9885fbaa-6eb8-43d7-89d6-7ea4c9fc4744",
+      "sourceUrl": "http://localhost:8000/login",
+      "elementIds": [
+        "el-1"
+      ],
+      "goal": "Clarify test plan",
+      "planId": "d39689bf-bb2a-4a5e-86e7-d0ae3adc0186",
+      "kind": "test_design",
+      "provider": "llama.cpp",
+      "model": "qwen2.5-0.5b-instruct-q4_k_m",
+      "inputTokens": 919,
+      "outputTokens": 100,
+      "tokenCountsEstimated": false,
+      "responseTimeMs": 11661.1,
+      "cached": false,
+      "outputValid": true,
+      "fallbackUsed": false,
+      "fallbackReason": null
+    }
+  ]
+}
