@@ -27,6 +27,9 @@ ASSERTION_KINDS = ("visible", "hidden", "enabled", "disabled", "checked",
 NEEDS_ELEMENT = {"visible", "hidden", "enabled", "disabled", "checked", "text_contains", "value"}
 NEEDS_TEXT = {"text_contains", "value", "url_contains", "text_visible"}
 MAX_TEXT = 200
+# Observed elements offered to the model for assertions (step elements first). Capped so one
+# large page cannot flood the prompt.
+MAX_PROMPT_ELEMENTS = 30
 MOCK_REASON = "The offline mock provider cannot decide assertions; configure a real provider and retry"
 
 
@@ -147,11 +150,28 @@ def _call_model(prompt_file: str, user: str, cfg: dict, kind: str) -> tuple[dict
         return None, _usage(result, kind, False), "The model reply was not valid JSON; no assertions were taken from it"
 
 
+def offered_elements(cases: list[dict], elements: dict) -> tuple[list[str], list[str]]:
+    """(element IDs the model may cite, IDs the steps use).
+
+    An assertion usually targets an element the steps never touch (a message area, a result
+    list), so every observed element with a unique locator is offered, step elements first.
+    """
+    step_ids = list(dict.fromkeys(s["elementId"] for c in cases for s in c["steps"] if s.get("elementId")))
+    offered = list(step_ids)
+    for element_id, element in elements.items():
+        if len(offered) >= MAX_PROMPT_ELEMENTS:
+            break
+        if element_id not in offered and pick_locator(element) is not None:
+            offered.append(element_id)
+    return offered, step_ids
+
+
 def _assertions_from_model(cases: list[dict], elements: dict, base_url: str, cfg: dict):
-    ids = sorted({s["elementId"] for c in cases for s in c["steps"] if s.get("elementId")})
+    ids, step_ids = offered_elements(cases, elements)
     selected = [elements[i] for i in ids]
     user = "\n".join([
         f'"allowedElementIds": {json.dumps(ids)}',
+        f'"elementIdsUsedByTheSteps": {json.dumps(step_ids)}',
         "APPROVED TEST CASES (from the tester):",
         json.dumps([{"id": c["id"], "title": c["title"], "steps": c["steps"],
                      "expectedResult": c["expectedResult"]} for c in cases], ensure_ascii=False, indent=1),

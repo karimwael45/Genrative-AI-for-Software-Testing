@@ -21,6 +21,8 @@ For each approved test case the model only chooses **assertions** as JSON (kind,
 - A test case with no checkable assertion is skipped and listed in the warnings. The assistant never emits a test that cannot fail.
 - The offline `mock` provider cannot decide assertions; its replies are ignored and reported.
 
+The model is offered every observed element that has a unique locator (capped at 30, the elements the steps use first), because a check usually targets an element the steps never touch, such as a message area. The snapshot is taken **before** the steps run, so anything that appears only as a result of them has no element ID; those outcomes are checked with `text_visible` or `url_contains` using wording from the approved expected result. An expected result written as "an error is shown", with no wording the page will display and no element that could show it, is correctly reported as unassertable rather than guessed at: the fix is a more specific expected result in the plan.
+
 ## Validation (`model/code_validation.py`)
 
 The code is parsed, never executed. `validate_code` reports:

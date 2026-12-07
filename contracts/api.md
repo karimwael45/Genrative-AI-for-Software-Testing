@@ -58,4 +58,5 @@ validation: {syntaxOk, syntaxError?, blockedConstructs[], problems[], locatorRep
 
 ### What the plan must contain (for the test-design slice)
 testCases[]: id, title, steps[{action: fill|select|click|check|navigate, elementId, value?}], expectedResult, needsClarification. Optional `assertions[{kind, elementId?, text?}]` per case; when present the model is not called for that case. Kinds: visible, hidden, enabled, disabled, checked, text_contains, value, url_contains, text_visible. `contracts/sample-plan.json` is the fixture.
+An assertion may cite any observed element that has a unique locator, not only the ones the steps touch. The inspection is a snapshot taken BEFORE the steps run, so an element that appears only as a result of them (an error message, a banner) has no element ID: such an outcome is checked with text_visible or url_contains. Write expected results with the wording the page is expected to show, so there is something grounded to check.
 

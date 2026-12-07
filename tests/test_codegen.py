@@ -78,6 +78,44 @@ class GenerateTests(unittest.TestCase):
         self.assertEqual([i for i, (a, b) in enumerate(zip(old, new)) if a != b], [old.index(
             next(l for l in old if l.strip().startswith('"el-1"')))])
 
+    def test_elements_the_steps_never_touch_are_offered_for_assertions(self):
+        """A check usually targets another element (a message area), so all usable ones are offered."""
+        captured = {}
+
+        def record(system, user, cfg):
+            captured["user"] = user
+            return reply({"assertions": {"TC-1": [{"kind": "visible", "elementId": "el-2"}]}})
+
+        with mock.patch.object(codegen, "complete", record):
+            codegen.generate_code(plan(), INSPECTION, CFG)
+        first = captured["user"].splitlines()[0]
+        self.assertIn("el-1", first)
+        self.assertIn("el-2", first)
+        self.assertNotIn("el-3", first)  # no unique observed locator, so not offered
+        self.assertIn('"elementIdsUsedByTheSteps": ["el-1", "el-2"]', captured["user"])
+
+    def test_an_assertion_on_an_element_outside_the_steps_is_kept(self):
+        inspection = {**INSPECTION, "elements": INSPECTION["elements"] + [
+            {"id": "el-4", "role": "status", "label": "Message", "attributes": {},
+             "candidateLocators": [{"strategy": "testid", "value": "msg", "matchCount": 1, "unique": True}]}]}
+        with mock.patch.object(codegen, "complete", return_value=reply(
+                {"assertions": {"TC-1": [{"kind": "text_contains", "elementId": "el-4", "text": "invalid"}]}})):
+            out = codegen.generate_code(plan(), inspection, CFG)
+        self.assertIn("el-4", out["locatorsUsed"])
+        self.assertIn("to_contain_text", out["source"])
+        self.assertTrue(validate_code(out["source"], inspection, ORIGINS)["ok"])
+
+    def test_the_number_of_offered_elements_is_capped(self):
+        many = [{"id": f"el-{n}", "role": "button", "label": f"B{n}", "attributes": {},
+                 "candidateLocators": [{"strategy": "testid", "value": f"b{n}", "matchCount": 1, "unique": True}]}
+                for n in range(100, 200)]
+        offered, steps = codegen.offered_elements(
+            [{"steps": [{"action": "click", "elementId": "el-1"}]}],
+            {e["id"]: e for e in INSPECTION["elements"] + many})
+        self.assertEqual(len(offered), codegen.MAX_PROMPT_ELEMENTS)
+        self.assertEqual(offered[0], "el-1")
+        self.assertEqual(steps, ["el-1"])
+
     def test_unknown_element_in_a_model_assertion_is_dropped_and_flagged(self):
         out = generate(model_reply={"assertions": {"TC-1": [
             {"kind": "visible", "elementId": "el-999"}, {"kind": "visible", "elementId": "el-2"}]}})
