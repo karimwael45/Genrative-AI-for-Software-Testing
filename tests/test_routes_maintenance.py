@@ -11,7 +11,7 @@ except ImportError:  # httpx not installed
     TestClient = None
 
 from app import storage
-from app.maintenance import RepairApplyError, apply_locator_repair
+from app.maintenance import RepairApplyError, apply_locator_repair, rename_element_ids, rename_in_spec
 from app.schemas import Locator
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -42,6 +42,15 @@ AMBIGUOUS = {"sourceUrl": URL, "elements": [
             {"strategy": "role", "value": "button", "name": "Sign on"}),
 ]}
 REMOVED = {"sourceUrl": URL, "elements": [OLD["elements"][0]]}
+SIGN_IN = ("button", "Sign in", {"type": "submit"}, {"strategy": "role", "value": "button", "name": "Sign in"})
+NEW_EMAIL = ("textbox", "Email", {"id": "user-email"}, {"strategy": "css", "value": "#user-email"})
+# The button moved above the email field, so the runner numbers them the other way round.
+RENUMBERED = {"sourceUrl": URL, "elements": [element("el-1", *SIGN_IN), element("el-2", *NEW_EMAIL)]}
+RENAMED_NO_BUTTON = {"sourceUrl": URL, "elements": [element("el-1", *NEW_EMAIL)]}
+BOTH_CHANGED = {"sourceUrl": URL, "elements": [
+    element("el-1", "button", "Log in", {"type": "submit"}, {"strategy": "role", "value": "button", "name": "Log in"}),
+    element("el-2", *NEW_EMAIL),
+]}
 
 
 @unittest.skipIf(TestClient is None, "fastapi test client needs httpx")
@@ -184,6 +193,98 @@ class MaintenanceRouteTests(unittest.TestCase):
         self.assertEqual(len(self.client.get("/api/repairs", params={"codeId": "code-sample"}).json()), 1)
         self.assertEqual(self.client.get("/api/repairs/not-a-uuid").status_code, 404)
 
+    # ---- the repaired version follows the NEW inspection (element IDs are renumbered per scan) ----
+
+    def approve(self, repair):
+        return self.client.post(f"/api/repairs/{repair['repairId']}/approve")
+
+    def test_repair_moves_code_to_the_new_inspection_and_renumbers_ids(self):
+        r = self.rescan(RENUMBERED)
+        repair = self.repair_for(r, "el-1")
+        self.assertEqual(self.approve(repair).status_code, 200)
+        new = storage.get_version("code", "code-sample", 2)["payload"]
+        self.assertEqual(new["inspectionId"], r.json()["newInspectionId"])
+        self.assertEqual(new["idMap"], {"el-1": "el-2", "el-2": "el-1"})
+        self.assertEqual(new["repairOf"], {"oldInspectionId": self.old["inspectionId"],
+                                           "newInspectionId": r.json()["newInspectionId"]})
+        self.assertIn('"el-2": {"strategy": "css", "value": "#user-email"}', new["source"])
+        self.assertIn('"el-1": {"strategy": "role", "value": "button", "name": "Sign in"}', new["source"])
+        self.assertIn('self.email = find(page, "el-2")', new["source"])
+        self.assertIn('self.sign_in = find(page, "el-1")', new["source"])
+        self.assertEqual(new["locatorsUsed"], ["el-2", "el-1"])
+        self.assertTrue(new["validation"]["ok"], new["validation"])
+        self.assertEqual((new["status"], new["createdBy"]), ("approved", "repair"))
+
+    def test_repaired_code_passes_gate_g2_again(self):
+        """Mohamed's report: approving the repaired version validated against the old scan and failed."""
+        self.approve(self.repair_for(self.rescan(RENUMBERED), "el-1"))
+        r = self.client.post("/api/code/code-sample/approve", params={"version": 2})
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(r.json()["validation"]["ok"])
+
+    def test_element_gone_from_new_scan_becomes_stale_and_version_is_draft(self):
+        repair = self.repair_for(self.rescan(RENAMED_NO_BUTTON), "el-1")
+        self.assertEqual(self.approve(repair).status_code, 200)
+        new = storage.get_version("code", "code-sample", 2)["payload"]
+        self.assertIn('"stale-el-2"', new["source"])
+        self.assertIn('find(page, "stale-el-2")', new["source"])
+        self.assertFalse(new["validation"]["ok"])
+        self.assertEqual((new["status"], new["approvedAt"]), ("draft", None))
+
+    def test_every_repair_of_one_rescan_can_be_applied(self):
+        r = self.rescan(BOTH_CHANGED)
+        email, button = self.repair_for(r, "el-1"), self.repair_for(r, "el-2")
+        self.assertEqual((email["status"], button["status"]), ("proposed", "proposed"))
+        self.assertEqual(self.approve(email).status_code, 200)
+        self.assertEqual(storage.get_version("code", "code-sample", 2)["payload"]["status"], "draft")
+        second = self.approve(button)
+        self.assertEqual(second.status_code, 200, second.text)
+        new = storage.get_version("code", "code-sample", 3)["payload"]
+        self.assertIn('"el-2": {"strategy": "css", "value": "#user-email"}', new["source"])
+        self.assertIn('"el-1": {"strategy": "role", "value": "button", "name": "Log in"}', new["source"])
+        self.assertNotIn("stale-", new["source"])
+        self.assertEqual(new["idMap"], {"el-1": "el-2", "el-2": "el-1"})
+        self.assertEqual(new["status"], "approved")
+
+    def test_rescan_uses_the_code_inspection_and_says_so(self):
+        r = self.rescan(RENUMBERED)
+        self.approve(self.repair_for(r, "el-1"))
+        code_scan = r.json()["newInspectionId"]
+        other = storage.save_inspection(OLD)  # a later live inspection the tester might type
+        body = {"inspectionId": other["inspectionId"], "codeId": "code-sample"}
+        with mock.patch("app.routes_maintenance.run_inspection", return_value=json.loads(json.dumps(RENUMBERED))):
+            again = self.client.post("/api/rescan", json=body)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(again.json()["baselineInspectionId"], code_scan)
+        self.assertIn(code_scan, again.json()["note"])
+        self.assertEqual(again.json()["repairs"], [])  # same page as the code's scan: nothing to repair
+
+    def test_rescan_with_matching_inspection_has_no_note(self):
+        r = self.rescan(RENAMED)
+        self.assertIsNone(r.json()["note"])
+        self.assertEqual(r.json()["baselineInspectionId"], self.old["inspectionId"])
+
+    def test_rescan_skips_stale_entries_and_unknown_code_is_404(self):
+        self.approve(self.repair_for(self.rescan(RENAMED_NO_BUTTON), "el-1"))
+        again = self.rescan(RENAMED_NO_BUTTON)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(again.json()["repairs"], [])
+        self.assertEqual(self.rescan(RENAMED, code_id="no-such-code").status_code, 404)
+
+    def test_applied_repair_reports_the_code_status(self):
+        r = self.rescan(BOTH_CHANGED)
+        self.assertEqual(self.approve(self.repair_for(r, "el-1")).json()["appliedCodeStatus"], "draft")
+        self.assertEqual(self.approve(self.repair_for(r, "el-2")).json()["appliedCodeStatus"], "approved")
+
+    def test_tester_edit_between_repairs_of_one_rescan_is_refused(self):
+        r = self.rescan(BOTH_CHANGED)
+        self.approve(self.repair_for(r, "el-1"))
+        latest = storage.get_version("code", "code-sample", 2)["payload"]
+        storage.save_version("code", "code-sample", {**latest, "version": 3, "createdBy": "tester"})
+        second = self.approve(self.repair_for(r, "el-2"))
+        self.assertEqual(second.status_code, 409)
+        self.assertIn("rescan", second.json()["error"])
+
 
 class EvidenceTests(unittest.TestCase):
     def test_unchanged_empty_or_false_attributes_are_not_listed(self):
@@ -218,6 +319,28 @@ class ApplyLocatorRepairTests(unittest.TestCase):
     def test_refuses_when_entry_was_edited_by_hand(self):
         with self.assertRaises(RepairApplyError):
             apply_locator_repair(CODE["source"], "el-1", Locator(strategy="css", value="#other"), self.AFTER)
+
+    def test_rename_swaps_ids_in_table_and_find_calls_only(self):
+        source = CODE["source"] + '\nNOTE = "el-1 stays in plain text"\n'
+        renamed = rename_element_ids(source, {"el-1": "el-2", "el-2": "el-1"})
+        self.assertIn('"el-2": {"strategy": "css", "value": "#email"}', renamed)
+        self.assertIn('"el-1": {"strategy": "role", "value": "button", "name": "Sign in"}', renamed)
+        self.assertIn('self.email = find(page, "el-2")', renamed)
+        self.assertIn('NOTE = "el-1 stays in plain text"', renamed)
+        self.assertEqual(rename_element_ids(source, {}), source)
+
+    def test_rename_refuses_two_entries_with_one_id(self):
+        with self.assertRaises(RepairApplyError):
+            rename_element_ids(CODE["source"], {"el-1": "el-2"})
+
+    def test_rename_in_spec(self):
+        spec = {"tests": [{"steps": [{"action": "click", "elementId": "el-1"}],
+                           "assertions": [{"kind": "visible", "elementId": "el-2"}, {"kind": "url_contains"}]}]}
+        out = rename_in_spec(spec, {"el-1": "el-9"})
+        self.assertEqual(out["tests"][0]["steps"][0]["elementId"], "el-9")
+        self.assertEqual(out["tests"][0]["assertions"][0]["elementId"], "el-2")
+        self.assertEqual(spec["tests"][0]["steps"][0]["elementId"], "el-1")  # input not changed
+        self.assertIsNone(rename_in_spec(None, {"el-1": "el-9"}))
 
     def test_refuses_missing_table_entry_or_syntax_error(self):
         with self.assertRaises(RepairApplyError):

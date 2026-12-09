@@ -303,6 +303,77 @@ def current_locators(source: str) -> dict | None:
         return None
 
 
+STALE_PREFIX = "stale-"
+
+
+def is_stale(element_id: str) -> bool:
+    return element_id.startswith(STALE_PREFIX)
+
+
+def element_id_map(old: Inspection, new: Inspection) -> dict[str, str]:
+    """{old element ID: new element ID} for every element matched between two scans.
+
+    The runner numbers elements in page order on every scan, so the same element can
+    have a different ID in the new scan. Matching uses the stable keys of the diff.
+    """
+    pairs, _removed, _added = _match(old.elements, new.elements)
+    return {o.id: n.id for o, n, _by in pairs}
+
+
+def rename_element_ids(source: str, mapping: dict[str, str]) -> str:
+    """Rename element IDs in the LOCATORS keys and in find(page, "<id>") calls.
+
+    Only those string literals are replaced, by their exact positions, all in one pass
+    (so swaps such as el-3 <-> el-5 are safe). Locator values and assertions are untouched.
+    """
+    mapping = {k: v for k, v in mapping.items() if k != v}
+    if not mapping:
+        return source
+    try:
+        tree = ast.parse(source)
+    except SyntaxError as exc:
+        raise RepairApplyError(f"Code does not parse: {exc.msg}") from None
+    table = next((n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.value, ast.Dict)
+                  and any(isinstance(t, ast.Name) and t.id == "LOCATORS" for t in n.targets)), None)
+    if table is None:
+        raise RepairApplyError("The code has no LOCATORS table")
+    keys = [k.value for k in table.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)]
+    renamed = [mapping.get(k, k) for k in keys]
+    if len(set(renamed)) != len(renamed):
+        raise RepairApplyError("Renaming the element IDs would give two LOCATORS entries the same ID")
+    nodes = [k for k in table.keys if isinstance(k, ast.Constant) and k.value in mapping]
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "find"
+                and len(node.args) >= 2 and isinstance(node.args[1], ast.Constant)
+                and node.args[1].value in mapping):
+            nodes.append(node.args[1])
+    raw = source.encode("utf-8")
+    starts = [0]
+    for line in raw.split(b"\n"):
+        starts.append(starts[-1] + len(line) + 1)
+    spans = sorted((starts[n.lineno - 1] + n.col_offset, starts[n.end_lineno - 1] + n.end_col_offset, n.value)
+                   for n in nodes)
+    out, last = [], 0
+    for start, end, value in spans:
+        out += [raw[last:start], json.dumps(mapping[value]).encode("utf-8")]
+        last = end
+    updated = (b"".join(out) + raw[last:]).decode("utf-8")
+    ast.parse(updated)
+    return updated
+
+
+def rename_in_spec(spec, mapping: dict[str, str]):
+    """The same renaming inside the stored test spec (steps and assertions)."""
+    if not isinstance(spec, dict):
+        return spec
+    spec = json.loads(json.dumps(spec))
+    for test in spec.get("tests", []):
+        for item in test.get("steps", []) + test.get("assertions", []):
+            if isinstance(item, dict) and item.get("elementId") in mapping:
+                item["elementId"] = mapping[item["elementId"]]
+    return spec
+
+
 def reconcile_with_code(repairs: list[Repair], source: str, new: Inspection) -> list[Repair]:
     """Make repairs describe the locator the code really holds now.
 

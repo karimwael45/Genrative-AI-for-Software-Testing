@@ -17,24 +17,24 @@ Canonical field models are in app/schemas.py. Samples are synthetic, not demo ev
 - Fields not listed here are dropped before storage. Agree on new fields in this file and app/schemas.py first.
 
 ## Maintenance (Phase 2, slice D)
-POST /api/rescan accepts {inspectionId, codeId?}. Re-runs the inspector on the stored sourceUrl and scope, stores a NEW inspection (the old one is kept), and returns {newInspectionId, diff, repairs}. Tester-triggered only.
+POST /api/rescan accepts {inspectionId, codeId?}. Re-runs the inspector on the stored sourceUrl and scope, stores a NEW inspection (the old one is kept), and returns {newInspectionId, baselineInspectionId, note, diff, repairs}. Tester-triggered only. With a codeId the baseline is always the inspection that code version is built on (element IDs only mean something in that scan); if the typed inspectionId differs it is replaced and `note` says so, otherwise `note` is null. `stale-` entries are skipped.
 GET /api/diff?old=&new= returns a Diff (sample-diff.json). Unknown IDs return 404.
 GET /api/repairs/{repairId} returns one Repair. GET /api/repairs?codeId= lists them.
 POST /api/repairs/{repairId}/answer accepts {chosenElementId}; only valid when status is needs_clarification and the ID is a listed candidate. Sets status to proposed with that candidate.
-POST /api/repairs/{repairId}/approve (gate G4) applies one repair. Refused with 409 unless status is proposed. Creates a new code version that changes only the locator; assertions are untouched. Sets status applied and appliedCodeVersion.
+POST /api/repairs/{repairId}/approve (gate G4) applies one repair. Refused with 409 unless status is proposed. Creates a new code version that changes only the locator; assertions are untouched. That version moves to the repair's newInspectionId: element IDs in LOCATORS keys, find() calls, spec and locatorsUsed are renamed to the new scan's numbering (an element missing from it becomes `stale-<id>`), it stores idMap and repairOf, and it is validated again. It is approved only if that validation passes, otherwise draft. Every repair of one rescan can be applied in turn; any other version in between (for example a tester edit) gives 409 "rescan". Sets status applied, appliedCodeVersion and appliedCodeStatus.
 POST /api/repairs/{repairId}/reject sets status rejected.
 Rules: a removed element yields status no_candidate with no candidates. Two or more plausible candidates yield needs_clarification and a question; the assistant never picks. Model text is optional, stored in modelExplanation and labelled as a suggestion in the UI. Candidate locators must be unique (matchCount 1) in the new snapshot.
 
 ### Diff fields
 Diff: oldInspectionId, newInspectionId, added[Element], removed[Element], changed[{oldElementId, newElementId, matchedBy, changes[{field, before, after}]}], unchangedCount. Elements are matched by stable keys (id attribute, test id, role+name), not by element ID.
 ### Repair fields
-Repair: repairId, codeId, codeVersion, oldInspectionId, newInspectionId, oldElementId, locatorBefore, status (proposed | needs_clarification | no_candidate | approved | rejected | applied), candidates[{newElementId, locator, score, evidence[]}], question, chosenElementId, locatorAfter, appliedCodeVersion, modelExplanation.
+Repair: repairId, codeId, codeVersion, oldInspectionId, newInspectionId, oldElementId, locatorBefore, status (proposed | needs_clarification | no_candidate | approved | rejected | applied), candidates[{newElementId, locator, score, evidence[]}], question, chosenElementId, locatorAfter, appliedCodeVersion, appliedCodeStatus, modelExplanation.
 
 ## Generated code format: locator table (Phase 2, agreed with Mohamed)
 Generated test code keeps every locator in ONE module-level `LOCATORS` dict, keyed by the element ID from the inspection. Each value has the same fields as a Locator: `strategy`, `value`, optional `name`. Only string literals are allowed in the table, so a repair can edit it safely.
 Page objects and tests use `LOCATORS["el-1"]` and never contain raw locator strings. Assertions never contain locators.
 `CodeVersion.locatorsUsed` lists exactly the keys of `LOCATORS`.
-A repair (gate G4) changes only the entry for one element ID in `LOCATORS`, and nothing else in the source. If the entry cannot be found (for example the tester moved it by hand), the repair is refused with a clear error and the code is left unchanged.
+A repair (gate G4) changes only the entry for one element ID in `LOCATORS`, and nothing else in the source except renaming element IDs (keys and find() arguments) to the new scan's numbering. If the entry cannot be found (for example the tester moved it by hand), the repair is refused with a clear error and the code is left unchanged.
 `contracts/sample-code.json` is the fixture. `validate_code` should check that every `LOCATORS` entry exists in the inspection.
 
 ## Test implementation (Phase 2, slice B)
@@ -46,7 +46,7 @@ POST /api/code/{codeId}/revise accepts {feedback, runResult?}. The model propose
 GET /api/usage[?inspectionId=&sourceUrl=] returns every model call plus averages: `averageResponseTimeMs` over FRESH calls only, `cachedCalls`, `inputTokens`, `outputTokens`, `estimatedTokenCalls`, `fallbackCalls`, `byKind` (inspect_assist, codegen, revise), `byPage`, `session` (since server start) and, with inspectionId, `browserTimeMs.inspection`. Model time and browser time are never added together.
 
 ### CodeVersion fields
-codeId, planId, inspectionId, version, status (draft | approved), source, locatorsUsed (exactly the keys of LOCATORS), validation, warnings[], spec (steps and assertions the source was rendered from, or null after a hand edit), createdBy (model | tester | revision | repair), approvedAt.
+codeId, planId, inspectionId, version, status (draft | approved), source, locatorsUsed (exactly the keys of LOCATORS), validation, warnings[], spec (steps and assertions the source was rendered from, or null after a hand edit), createdBy (model | tester | revision | repair), approvedAt. Versions made by a repair also have idMap ({element ID in the repair's old scan: ID now in the code}) and repairOf ({oldInspectionId, newInspectionId}).
 validation: {syntaxOk, syntaxError?, blockedConstructs[], problems[], locatorReport[{elementId, status, message}], ok}. locatorReport status: ok | unknown_element | not_observed | not_unique | invalid | unchecked. `ok` is true only when the syntax is valid, nothing is blocked, there are no problems and every locator is ok.
 
 ### What the generated code looks like (for the runner)
