@@ -144,6 +144,7 @@ class Repair(BaseModel):
     chosenElementId: str | None = None
     locatorAfter: Locator | None = None
     appliedCodeVersion: int | None = None
+    appliedCodeStatus: str | None = None  # approved, or draft if the repaired code does not pass validation yet
     modelExplanation: str | None = None  # optional, labelled as a model suggestion
 
 class RepairAnswer(BaseModel):

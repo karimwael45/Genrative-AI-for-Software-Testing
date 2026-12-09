@@ -246,6 +246,36 @@ class MaintenanceRouteTests(unittest.TestCase):
         self.assertEqual(new["idMap"], {"el-1": "el-2", "el-2": "el-1"})
         self.assertEqual(new["status"], "approved")
 
+    def test_rescan_uses_the_code_inspection_and_says_so(self):
+        r = self.rescan(RENUMBERED)
+        self.approve(self.repair_for(r, "el-1"))
+        code_scan = r.json()["newInspectionId"]
+        other = storage.save_inspection(OLD)  # a later live inspection the tester might type
+        body = {"inspectionId": other["inspectionId"], "codeId": "code-sample"}
+        with mock.patch("app.routes_maintenance.run_inspection", return_value=json.loads(json.dumps(RENUMBERED))):
+            again = self.client.post("/api/rescan", json=body)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(again.json()["baselineInspectionId"], code_scan)
+        self.assertIn(code_scan, again.json()["note"])
+        self.assertEqual(again.json()["repairs"], [])  # same page as the code's scan: nothing to repair
+
+    def test_rescan_with_matching_inspection_has_no_note(self):
+        r = self.rescan(RENAMED)
+        self.assertIsNone(r.json()["note"])
+        self.assertEqual(r.json()["baselineInspectionId"], self.old["inspectionId"])
+
+    def test_rescan_skips_stale_entries_and_unknown_code_is_404(self):
+        self.approve(self.repair_for(self.rescan(RENAMED_NO_BUTTON), "el-1"))
+        again = self.rescan(RENAMED_NO_BUTTON)
+        self.assertEqual(again.status_code, 200, again.text)
+        self.assertEqual(again.json()["repairs"], [])
+        self.assertEqual(self.rescan(RENAMED, code_id="no-such-code").status_code, 404)
+
+    def test_applied_repair_reports_the_code_status(self):
+        r = self.rescan(BOTH_CHANGED)
+        self.assertEqual(self.approve(self.repair_for(r, "el-1")).json()["appliedCodeStatus"], "draft")
+        self.assertEqual(self.approve(self.repair_for(r, "el-2")).json()["appliedCodeStatus"], "approved")
+
     def test_tester_edit_between_repairs_of_one_rescan_is_refused(self):
         r = self.rescan(BOTH_CHANGED)
         self.approve(self.repair_for(r, "el-1"))

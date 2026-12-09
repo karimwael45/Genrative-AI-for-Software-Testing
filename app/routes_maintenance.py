@@ -42,14 +42,27 @@ def same_rescan_since(repair: dict, latest: int) -> bool:
 
 @router.post("/api/rescan")
 def rescan(body: RescanRequest):
-    """Tester-triggered: store a NEW inspection (the old one is kept), diff and propose repairs."""
+    """Tester-triggered: store a NEW inspection (the old one is kept), diff and propose repairs.
+
+    With a codeId the baseline is always the inspection the code is built on, because
+    element IDs only mean something in that scan. A different typed ID is replaced, with a note.
+    """
     try:
-        UUID(body.inspectionId)
+        code = latest_code(body.codeId) if body.codeId else None
+    except FileNotFoundError as exc:
+        return error(404, str(exc))
+    baseline, note = body.inspectionId.strip(), None
+    code_inspection = code[1].get("inspectionId") if code else None
+    if code_inspection and code_inspection != baseline:
+        note = (f"Compared against inspection {code_inspection}, the one code {body.codeId} "
+                f"version {code[0]} is built on" + (f" (not {baseline})." if baseline else "."))
+        baseline = code_inspection
+    try:
+        UUID(baseline)
     except ValueError:
         return error(404, "Inspection not found")
     try:
-        old = storage.load_inspection(body.inspectionId)
-        code = latest_code(body.codeId) if body.codeId else None
+        old = storage.load_inspection(baseline)
         payload = run_inspection(old["sourceUrl"], old.get("scope"))
         payload.setdefault("scope", old.get("scope"))
         new = storage.save_inspection(Inspection.model_validate(payload).model_dump(exclude_none=True))
@@ -58,11 +71,13 @@ def rescan(body: RescanRequest):
         repairs = []
         if code:
             version, code_payload = code
-            proposed = propose_repairs(body.codeId, version, code_payload.get("locatorsUsed", []),
-                                       old_model, new_model)
+            # stale-<id> entries were already missing from the baseline scan: nothing to match them with.
+            used = [i for i in code_payload.get("locatorsUsed", []) if not is_stale(i)]
+            proposed = propose_repairs(body.codeId, version, used, old_model, new_model)
             proposed = reconcile_with_code(proposed, code_payload["source"], new_model)
             repairs = storage.save_repairs([r.model_dump() for r in proposed])
-        return {"newInspectionId": new["inspectionId"], "diff": diff.model_dump(), "repairs": repairs}
+        return {"newInspectionId": new["inspectionId"], "baselineInspectionId": baseline, "note": note,
+                "diff": diff.model_dump(), "repairs": repairs}
     except FileNotFoundError as exc:
         return error(404, str(exc))
     except subprocess.TimeoutExpired:
@@ -176,8 +191,8 @@ def approve_repair(repair_id: str):
         except Exception:
             storage.update_repair(repair_id, {"status": "proposed"}, "approved")
             raise
-        return storage.update_repair(repair_id, {"status": "applied", "appliedCodeVersion": saved["version"]},
-                                     "approved")
+        return storage.update_repair(repair_id, {"status": "applied", "appliedCodeVersion": saved["version"],
+                                                 "appliedCodeStatus": new_version["status"]}, "approved")
     except FileNotFoundError as exc:
         return error(404, str(exc))
     except (storage.RepairStatusConflict, storage.VersionConflict, RepairApplyError) as exc:

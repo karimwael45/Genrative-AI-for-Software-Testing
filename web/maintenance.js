@@ -149,7 +149,11 @@
     }
     if (repair.status === "applied") {
       card.append(node("p", "Applied: new locator " + describe(repair.locatorAfter) + ". Saved as code version "
-        + repair.appliedCodeVersion + ". Assertions were not changed.", "applied"));
+        + repair.appliedCodeVersion + ". Assertions were not changed."
+        + (repair.appliedCodeStatus === "draft"
+          ? " That version is a draft because it does not pass validation yet (for example, another element"
+            + " still needs a repair); see its validation report in the code panel."
+          : ""), "applied"));
     }
     card.append(actions, status);
     return card;
@@ -228,7 +232,7 @@
       repairs = data.repairs;
       historyCodeId = body.codeId || "";
       render();
-      setStatus("Rescan complete. The previous snapshot is kept.", "success");
+      setStatus("Rescan complete. The previous snapshot is kept." + (data.note ? " " + data.note : ""), "success");
     } catch (error) {
       setStatus(error.message, "error");
     } finally {
