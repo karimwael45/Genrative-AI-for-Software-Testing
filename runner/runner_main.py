@@ -19,13 +19,17 @@ def validate_url(url):
     return url
 
 def main():
+    published = False
     try:
         request = json.load(sys.stdin)
-        result = inspect_page(validate_url(request["url"]), request.get("scope"))
+        with inspect_page(validate_url(request["url"]), request.get("scope")) as result:
+            print(json.dumps(result), flush=True)
+            published = True
     except Exception as exc:
-        print(json.dumps({"error": str(exc)}))
-        return 1
-    print(json.dumps(result))
+        if not published:
+            print(json.dumps({"error": str(exc)}), flush=True)
+            return 1
+        print(f"Inspector browser cleanup failed: {exc}", file=sys.stderr)
     return 0
 
 if __name__ == "__main__":

@@ -1,6 +1,7 @@
 """Separate headed-browser inspector."""
 import time
 import uuid
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -73,8 +74,9 @@ def _attributes(element: dict) -> dict:
     return attributes
 
 
-def inspect_page(url: str, scope: dict | None = None) -> dict:
-    """Open headed Chromium and return a grounded, structured inspection."""
+@contextmanager
+def inspect_page(url: str, scope: dict | None = None):
+    """Collect a live snapshot and let the caller publish it before closing Chromium."""
     _check_origin(url)
     scope = scope or {}
     requested_types = scope.get("types") or list(TYPE_ROLES)
@@ -234,7 +236,7 @@ def inspect_page(url: str, scope: dict | None = None) -> dict:
                 })
 
             elapsed_ms = round((time.perf_counter() - started) * 1000, 1)
-            return {
+            yield {
                 "inspectionId": str(uuid.uuid4()),
                 "sourceUrl": final_url,
                 "inspectedAt": datetime.now(timezone.utc).isoformat(),

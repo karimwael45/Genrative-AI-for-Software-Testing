@@ -6,8 +6,11 @@ with a minimal environment (no API keys), and exchanges JSON over stdin/stdout.
 """
 import json
 import os
+import signal
 import subprocess
 import sys
+import tempfile
+import time
 from pathlib import Path
 from urllib.parse import urlsplit
 import yaml
@@ -23,6 +26,7 @@ ENV_ALLOWLIST = (
     "PLAYWRIGHT_BROWSERS_PATH", "DISPLAY", "XAUTHORITY", "WAYLAND_DISPLAY",
 )
 STDERR_TAIL = 500
+SHUTDOWN_GRACE_SECONDS = 2
 
 
 def load_settings() -> dict:
@@ -59,13 +63,87 @@ def parse_runner_output(result: subprocess.CompletedProcess) -> dict:
     return payload
 
 
+def _read_response(process: subprocess.Popen, stream, timeout: float) -> bytes:
+    deadline = time.monotonic() + timeout
+    response = bytearray()
+    while True:
+        response.extend(stream.read())
+        if response.endswith(b"\n"):
+            return bytes(response)
+        if process.poll() is not None:
+            response.extend(stream.read())
+            return bytes(response)
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise subprocess.TimeoutExpired(process.args, timeout)
+        time.sleep(min(0.05, remaining))
+
+
+def _finish_worker(process: subprocess.Popen, grace: float) -> int | None:
+    """Return the exit status, or None when a wedged worker had to be stopped."""
+    try:
+        return process.wait(timeout=grace)
+    except subprocess.TimeoutExpired:
+        pass
+
+    # Stopping only the Python launcher on Windows can leave the actual interpreter,
+    # Playwright's Node driver, and Chromium running. Target only this worker's tree.
+    try:
+        if os.name == "nt":
+            taskkill = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "taskkill.exe"
+            subprocess.run(
+                [str(taskkill), "/PID", str(process.pid), "/T", "/F"],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5,
+                creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+        else:
+            os.killpg(process.pid, signal.SIGKILL)
+    except (OSError, subprocess.TimeoutExpired):
+        # The process may have already exited. Still reap the direct child below.
+        pass
+    if process.poll() is None:
+        process.kill()
+    process.wait(timeout=5)
+    return None
+
+
+def _run_worker(command: list[str], request: str, *, cwd: Path, env: dict, timeout: float) -> subprocess.CompletedProcess:
+    """Read the snapshot independently of browser shutdown, then reap the worker."""
+    # File-backed streams avoid Windows communicate() waiting for inherited pipes
+    # after a timeout. Opening the reader separately gives it its own file position.
+    with tempfile.TemporaryDirectory(prefix="inspection-", dir=cwd) as directory:
+        stdout_path = Path(directory) / "response.json"
+        with (
+            tempfile.TemporaryFile(dir=directory) as stdin,
+            tempfile.TemporaryFile(dir=directory) as stderr,
+            stdout_path.open("wb") as stdout,
+            stdout_path.open("rb") as reader,
+        ):
+            stdin.write(request.encode("utf-8"))
+            stdin.seek(0)
+            process = subprocess.Popen(
+                command, stdin=stdin, stdout=stdout, stderr=stderr, cwd=cwd, env=env,
+                start_new_session=os.name != "nt",
+            )
+            response = None
+            try:
+                response = _read_response(process, reader, timeout)
+            finally:
+                exit_code = _finish_worker(process, SHUTDOWN_GRACE_SECONDS if response is not None else 0)
+            stderr_size = stderr.seek(0, os.SEEK_END)
+            stderr.seek(max(0, stderr_size - STDERR_TAIL))
+            return subprocess.CompletedProcess(
+                command, 0 if exit_code is None else exit_code,
+                response.decode("utf-8", errors="replace"), stderr.read().decode("utf-8", errors="replace"),
+            )
+
+
 def run_inspection(url: str, scope: dict | None = None) -> dict:
     settings = load_settings()
     check_allowed_url(url, settings)
     WORK_DIR.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [sys.executable, "-m", "runner.runner_main"],
-        input=json.dumps({"url": url, "scope": scope}), text=True, capture_output=True,
+    result = _run_worker(
+        [sys.executable, "-m", "runner.runner_main"], json.dumps({"url": url, "scope": scope}),
         cwd=WORK_DIR, env=runner_env(), timeout=settings["runner_timeout_seconds"],
     )
     payload = parse_runner_output(result)
