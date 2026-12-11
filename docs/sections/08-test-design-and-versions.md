@@ -22,3 +22,5 @@ Plans, generated code, and code changed by a repair share the `artifact_versions
 Run the slice tests with `python -m pytest tests/test_routes_design.py -q`.
 
 The [recorded session data](../../evidence/phase2-karim/test-design-session.json) covers a local email form that was inspected in headed Chromium. A temporary CPU adapter ran Qwen2.5 0.5B Instruct through the provider interface with JSON output constrained to one case. The tester corrected the action and confirmed the expected result before approving version 3. The record includes both model calls, the approved plan, and version 4 after restoring an earlier draft.
+
+The [Groq browser session](../../evidence/phase2-karim/groq-test-design-session.json) records demo steps 2 and 10 against the repository's login fixture. Both test-design calls (draft and clarification) used `openai/gpt-oss-20b` with provider-reported tokens and zero fallback calls. It shows G1 blocking code generation before approval, the tester approving plan version 3, and list, diff, and restore through the Plan, Code, and Maintenance panels. Restores created new drafts and the previously approved versions remained accessible.

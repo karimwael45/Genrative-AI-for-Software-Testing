@@ -1,0 +1,768 @@
+{
+  "recordedAt": "2026-12-11T23:43:33+02:00",
+  "baseCommit": "e80810398f26102ecea08162929a354edf8ea994",
+  "branch": "p2/karim-groq-demo",
+  "target": {
+    "url": "http://localhost:8000/login.html",
+    "fixture": "e2e/site/v1.html → e2e/site/v2a.html"
+  },
+  "modelConfig": {
+    "provider": "groq",
+    "endpoint": "https://api.groq.com/openai/v1",
+    "fallbacks": []
+  },
+  "inspection": {
+    "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+    "sourceUrl": "http://localhost:8000/login.html",
+    "inspectedAt": "2026-12-11T21:43:48+00:00",
+    "scope": {
+      "types": [
+        "button",
+        "link",
+        "input",
+        "textarea",
+        "select",
+        "form"
+      ]
+    },
+    "inspectionTimeMs": 3870.4,
+    "elements": [
+      {
+        "id": "el-1",
+        "role": "form",
+        "label": "Email Password Sign in",
+        "attributes": {
+          "id": "login-form",
+          "required": false,
+          "disabled": false,
+          "checked": false,
+          "readonly": false,
+          "multiple": false
+        },
+        "candidateLocators": [
+          {
+            "strategy": "id",
+            "value": "login-form",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "css",
+            "value": "form",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "label",
+            "value": "Email Password Sign in",
+            "matchCount": 0,
+            "unique": false
+          }
+        ],
+        "tag": "form",
+        "labelSource": "text",
+        "text": "Email Password Sign in"
+      },
+      {
+        "id": "el-2",
+        "role": "textbox",
+        "label": "Email",
+        "attributes": {
+          "id": "email",
+          "name": "email",
+          "type": "email",
+          "required": false,
+          "disabled": false,
+          "checked": false,
+          "readonly": false,
+          "multiple": false
+        },
+        "candidateLocators": [
+          {
+            "strategy": "role",
+            "value": "textbox",
+            "name": "Email",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "label",
+            "value": "Email",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "id",
+            "value": "email",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "css",
+            "value": "input[name=\"email\"]",
+            "matchCount": 1,
+            "unique": true
+          }
+        ],
+        "tag": "input",
+        "labelSource": "label[for]",
+        "text": ""
+      },
+      {
+        "id": "el-3",
+        "role": "textbox",
+        "label": "Password",
+        "attributes": {
+          "id": "password",
+          "name": "password",
+          "type": "password",
+          "required": false,
+          "disabled": false,
+          "checked": false,
+          "readonly": false,
+          "multiple": false
+        },
+        "candidateLocators": [
+          {
+            "strategy": "role",
+            "value": "textbox",
+            "name": "Password",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "label",
+            "value": "Password",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "id",
+            "value": "password",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "css",
+            "value": "input[name=\"password\"]",
+            "matchCount": 1,
+            "unique": true
+          }
+        ],
+        "tag": "input",
+        "labelSource": "label[for]",
+        "text": ""
+      },
+      {
+        "id": "el-4",
+        "role": "button",
+        "label": "Sign in",
+        "attributes": {
+          "type": "submit",
+          "required": false,
+          "disabled": false,
+          "checked": false,
+          "readonly": false,
+          "multiple": false
+        },
+        "candidateLocators": [
+          {
+            "strategy": "role",
+            "value": "button",
+            "name": "Sign in",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "css",
+            "value": "button[type=\"submit\"]",
+            "matchCount": 1,
+            "unique": true
+          },
+          {
+            "strategy": "label",
+            "value": "Sign in",
+            "matchCount": 0,
+            "unique": false
+          }
+        ],
+        "tag": "button",
+        "labelSource": "text",
+        "text": "Sign in"
+      }
+    ]
+  },
+  "initialDraft": {
+    "testCases": [
+      {
+        "id": "TC-1",
+        "title": "Enter invalid email in Email field",
+        "preconditions": [],
+        "steps": [
+          {
+            "action": "fill",
+            "elementId": "el-2",
+            "value": "not-an-email",
+            "expectedResult": "",
+            "needsClarification": false
+          }
+        ],
+        "expectedResult": "",
+        "requirementSource": "",
+        "needsClarification": true,
+        "assertions": []
+      }
+    ],
+    "openQuestions": [
+      "What observable outcome should occur when entering 'not-an-email' into the Email field?"
+    ],
+    "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+    "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+    "elementIds": [
+      "el-2"
+    ],
+    "requirements": "Design one test case: enter the text not-an-email in the Email field. The expected outcome is a product decision and has not been provided. Ask one clarification for the observable expected result; do not infer it.",
+    "answers": {},
+    "status": "draft",
+    "version": 1,
+    "approvedAt": null,
+    "usage": {
+      "kind": "test_design",
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "inputTokens": 870,
+      "outputTokens": 115,
+      "tokenCountsEstimated": false,
+      "responseTimeMs": 647.4,
+      "cached": false,
+      "outputValid": true,
+      "fallbackUsed": false,
+      "fallbackReason": null
+    },
+    "logId": 1
+  },
+  "codeBeforeG1": {
+    "status": 409,
+    "response": {
+      "error": "The test plan is not approved yet (gate G1); approve it before generating code"
+    }
+  },
+  "clarifiedDraft": {
+    "testCases": [
+      {
+        "id": "TC-1",
+        "title": "Enter invalid email in Email field",
+        "preconditions": [],
+        "steps": [
+          {
+            "action": "fill",
+            "elementId": "el-2",
+            "value": "not-an-email",
+            "expectedResult": "",
+            "needsClarification": false
+          }
+        ],
+        "expectedResult": "",
+        "requirementSource": "",
+        "needsClarification": true,
+        "assertions": []
+      }
+    ],
+    "openQuestions": [
+      "What observable outcome should occur when entering 'not-an-email' into the Email field?"
+    ],
+    "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+    "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+    "elementIds": [
+      "el-2"
+    ],
+    "requirements": "Design one test case: enter the text not-an-email in the Email field. The expected outcome is a product decision and has not been provided. Ask one clarification for the observable expected result; do not infer it.",
+    "answers": {
+      "What observable outcome should occur when entering 'not-an-email' into the Email field?": "After filling the Email field, its displayed value is exactly not-an-email. Do not submit the form. The assertion is the value of the Email field."
+    },
+    "status": "draft",
+    "version": 2,
+    "approvedAt": null,
+    "usage": {
+      "kind": "test_design",
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "inputTokens": 1042,
+      "outputTokens": 135,
+      "tokenCountsEstimated": false,
+      "responseTimeMs": 782.3,
+      "cached": false,
+      "outputValid": true,
+      "fallbackUsed": false,
+      "fallbackReason": null
+    },
+    "logId": 2
+  },
+  "approvedPlan": {
+    "testCases": [
+      {
+        "id": "TC-1",
+        "title": "Email field retains the entered text",
+        "preconditions": [],
+        "steps": [
+          {
+            "action": "fill",
+            "elementId": "el-2",
+            "value": "not-an-email",
+            "expectedResult": "",
+            "needsClarification": false
+          }
+        ],
+        "expectedResult": "The Email field displays the exact value not-an-email.",
+        "requirementSource": "",
+        "needsClarification": false,
+        "assertions": []
+      }
+    ],
+    "openQuestions": [],
+    "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+    "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+    "elementIds": [
+      "el-2"
+    ],
+    "requirements": "Design one test case: enter the text not-an-email in the Email field. The expected outcome is a product decision and has not been provided. Ask one clarification for the observable expected result; do not infer it.",
+    "answers": {
+      "What observable outcome should occur when entering 'not-an-email' into the Email field?": "After filling the Email field, its displayed value is exactly not-an-email. Do not submit the form. The assertion is the value of the Email field."
+    },
+    "status": "approved",
+    "version": 3,
+    "approvedAt": "2026-12-11T21:44:01+00:00"
+  },
+  "codeGenerated": {
+    "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+    "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+    "status": "draft",
+    "source": "\"\"\"Generated by the Web Testing Assistant from approved plan c052a675-6e3c-4feb-8783-7a63d339f6d8.\n\nEvery locator lives in the LOCATORS table. Page objects and tests use find(page, element_id)\nand never contain raw locator strings. Review before running.\"\"\"\nfrom playwright.sync_api import expect\n\nBASE_URL = \"http://localhost:8000/login.html\"\n\nLOCATORS = {\n    \"el-2\": {\"strategy\": \"role\", \"value\": \"textbox\", \"name\": \"Email\"},\n}\n\n\ndef find(page, element_id):\n    loc = LOCATORS[element_id]\n    strategy = loc[\"strategy\"]\n    if strategy == \"role\":\n        return page.get_by_role(loc[\"value\"], name=loc.get(\"name\"))\n    if strategy == \"label\":\n        return page.get_by_label(loc[\"value\"])\n    if strategy == \"testid\":\n        return page.get_by_test_id(loc[\"value\"])\n    if strategy == \"id\":\n        return page.locator(\"[id=\" + repr(loc[\"value\"]) + \"]\")\n    return page.locator(loc[\"value\"])\n\n\nclass LoginPage:\n    def __init__(self, page):\n        self.page = page\n        self.email = find(page, \"el-2\")\n\n    def open(self):\n        self.page.goto(BASE_URL)\n\n\ndef test_tc_1_email_field_retains_the_entered_text(page):\n    \"\"\"TC-1: Email field retains the entered text\n\n    Expected: The Email field displays the exact value not-an-email.\n    \"\"\"\n    app = LoginPage(page)\n    app.open()\n    app.email.fill(\"not-an-email\")\n    expect(app.email).to_have_value(\"not-an-email\")\n",
+    "spec": {
+      "pageClass": "LoginPage",
+      "baseUrl": "http://localhost:8000/login.html",
+      "tests": [
+        {
+          "id": "TC-1",
+          "title": "Email field retains the entered text",
+          "expectedResult": "The Email field displays the exact value not-an-email.",
+          "steps": [
+            {
+              "action": "fill",
+              "elementId": "el-2",
+              "value": "not-an-email"
+            }
+          ],
+          "assertions": [
+            {
+              "kind": "value",
+              "elementId": "el-2",
+              "text": "not-an-email"
+            }
+          ]
+        }
+      ],
+      "skipped": []
+    },
+    "locatorsUsed": [
+      "el-2"
+    ],
+    "validation": {
+      "syntaxOk": true,
+      "blockedConstructs": [],
+      "problems": [],
+      "locatorReport": [
+        {
+          "elementId": "el-2",
+          "status": "ok",
+          "message": "Observed and unique"
+        }
+      ],
+      "ok": true
+    },
+    "warnings": [],
+    "createdBy": "model",
+    "codeId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+    "version": 1,
+    "usage": {
+      "kind": "codegen",
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "inputTokens": 1606,
+      "outputTokens": 63,
+      "tokenCountsEstimated": false,
+      "responseTimeMs": 1076.6,
+      "cached": false,
+      "outputValid": true,
+      "fallbackUsed": false,
+      "fallbackReason": null
+    },
+    "logId": 3
+  },
+  "approvedRepair": {
+    "repairId": "9a9d28bd-8b6e-494e-a450-82b8ad683cc7",
+    "codeId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+    "codeVersion": 2,
+    "oldInspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+    "newInspectionId": "3b687421-e682-46ec-bb5f-0bec9425eaab",
+    "oldElementId": "el-2",
+    "locatorBefore": {
+      "strategy": "role",
+      "value": "textbox",
+      "name": "Email",
+      "matchCount": 1,
+      "unique": true
+    },
+    "status": "applied",
+    "candidates": [
+      {
+        "newElementId": "el-2",
+        "locator": {
+          "strategy": "role",
+          "value": "textbox",
+          "name": "Email address",
+          "matchCount": 1,
+          "unique": true
+        },
+        "score": 0.87,
+        "evidence": [
+          "role textbox unchanged",
+          "label changed 'Email' -> 'Email address' (similarity 0.56)",
+          "name=email unchanged",
+          "type=email unchanged"
+        ]
+      }
+    ],
+    "question": null,
+    "chosenElementId": null,
+    "locatorAfter": {
+      "strategy": "role",
+      "value": "textbox",
+      "name": "Email address",
+      "matchCount": 1,
+      "unique": true
+    },
+    "appliedCodeVersion": 3,
+    "appliedCodeStatus": "approved",
+    "modelExplanation": null,
+    "createdAt": "2026-12-11T21:44:12+00:00"
+  },
+  "history": {
+    "plan": {
+      "diff": "--- c052a675-6e3c-4feb-8783-7a63d339f6d8 v2\n+++ c052a675-6e3c-4feb-8783-7a63d339f6d8 v3\n@@ -6,17 +6,15 @@\n     \"el-2\"\n   ],\n   \"inspectionId\": \"5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119\",\n-  \"openQuestions\": [\n-    \"What observable outcome should occur when entering 'not-an-email' into the Email field?\"\n-  ],\n+  \"openQuestions\": [],\n   \"planId\": \"c052a675-6e3c-4feb-8783-7a63d339f6d8\",\n   \"requirements\": \"Design one test case: enter the text not-an-email in the Email field. The expected outcome is a product decision and has not been provided. Ask one clarification for the observable expected result; do not infer it.\",\n   \"testCases\": [\n     {\n       \"assertions\": [],\n-      \"expectedResult\": \"\",\n+      \"expectedResult\": \"The Email field displays the exact value not-an-email.\",\n       \"id\": \"TC-1\",\n-      \"needsClarification\": true,\n+      \"needsClarification\": false,\n       \"preconditions\": [],\n       \"requirementSource\": \"\",\n       \"steps\": [\n@@ -28,7 +26,7 @@\n           \"value\": \"not-an-email\"\n         }\n       ],\n-      \"title\": \"Enter invalid email in Email field\"\n+      \"title\": \"Email field retains the entered text\"\n     }\n   ]\n }\n",
+      "restore": {
+        "versionId": 7,
+        "artifactType": "testcases",
+        "artifactId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "version": 4,
+        "createdAt": "2026-12-11T21:44:17+00:00",
+        "note": "Restored from version 2",
+        "payload": {
+          "testCases": [
+            {
+              "id": "TC-1",
+              "title": "Enter invalid email in Email field",
+              "preconditions": [],
+              "steps": [
+                {
+                  "action": "fill",
+                  "elementId": "el-2",
+                  "value": "not-an-email",
+                  "expectedResult": "",
+                  "needsClarification": false
+                }
+              ],
+              "expectedResult": "",
+              "requirementSource": "",
+              "needsClarification": true,
+              "assertions": []
+            }
+          ],
+          "openQuestions": [
+            "What observable outcome should occur when entering 'not-an-email' into the Email field?"
+          ],
+          "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+          "elementIds": [
+            "el-2"
+          ],
+          "requirements": "Design one test case: enter the text not-an-email in the Email field. The expected outcome is a product decision and has not been provided. Ask one clarification for the observable expected result; do not infer it.",
+          "answers": {
+            "What observable outcome should occur when entering 'not-an-email' into the Email field?": "After filling the Email field, its displayed value is exactly not-an-email. Do not submit the form. The assertion is the value of the Email field."
+          },
+          "status": "draft",
+          "version": 4,
+          "approvedAt": null
+        }
+      },
+      "versions": [
+        {
+          "versionId": 1,
+          "artifactType": "testcases",
+          "artifactId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 1,
+          "createdAt": "2026-12-11T21:43:51+00:00",
+          "note": "Generate test plan"
+        },
+        {
+          "versionId": 2,
+          "artifactType": "testcases",
+          "artifactId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 2,
+          "createdAt": "2026-12-11T21:43:57+00:00",
+          "note": "Clarify test plan"
+        },
+        {
+          "versionId": 3,
+          "artifactType": "testcases",
+          "artifactId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 3,
+          "createdAt": "2026-12-11T21:44:01+00:00",
+          "note": "Tester edit"
+        },
+        {
+          "versionId": 7,
+          "artifactType": "testcases",
+          "artifactId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 4,
+          "createdAt": "2026-12-11T21:44:17+00:00",
+          "note": "Restored from version 2"
+        }
+      ]
+    },
+    "code": {
+      "diff": "--- code-c052a675-6e3c-4feb-8783-7a63d339f6d8 v1\n+++ code-c052a675-6e3c-4feb-8783-7a63d339f6d8 v2\n@@ -1,7 +1,7 @@\n \"\"\"Generated by the Web Testing Assistant from approved plan c052a675-6e3c-4feb-8783-7a63d339f6d8.\n \n Every locator lives in the LOCATORS table. Page objects and tests use find(page, element_id)\n-and never contain raw locator strings. Review before running.\"\"\"\n+and never contain raw locator strings. Reviewed example.\"\"\"\n from playwright.sync_api import expect\n \n BASE_URL = \"http://localhost:8000/login.html\"\n",
+      "restore": {
+        "versionId": 9,
+        "artifactType": "code",
+        "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "version": 5,
+        "createdAt": "2026-12-11T21:44:34+00:00",
+        "note": "Restored from version 3",
+        "payload": {
+          "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "inspectionId": "3b687421-e682-46ec-bb5f-0bec9425eaab",
+          "status": "draft",
+          "source": "\"\"\"Generated by the Web Testing Assistant from approved plan c052a675-6e3c-4feb-8783-7a63d339f6d8.\n\nEvery locator lives in the LOCATORS table. Page objects and tests use find(page, element_id)\nand never contain raw locator strings. Reviewed example.\"\"\"\nfrom playwright.sync_api import expect\n\nBASE_URL = \"http://localhost:8000/login.html\"\n\nLOCATORS = {\n    \"el-2\": {\"strategy\": \"role\", \"value\": \"textbox\", \"name\": \"Email address\"},\n}\n\n\ndef find(page, element_id):\n    loc = LOCATORS[element_id]\n    strategy = loc[\"strategy\"]\n    if strategy == \"role\":\n        return page.get_by_role(loc[\"value\"], name=loc.get(\"name\"))\n    if strategy == \"label\":\n        return page.get_by_label(loc[\"value\"])\n    if strategy == \"testid\":\n        return page.get_by_test_id(loc[\"value\"])\n    if strategy == \"id\":\n        return page.locator(\"[id=\" + repr(loc[\"value\"]) + \"]\")\n    return page.locator(loc[\"value\"])\n\n\nclass LoginPage:\n    def __init__(self, page):\n        self.page = page\n        self.email = find(page, \"el-2\")\n\n    def open(self):\n        self.page.goto(BASE_URL)\n\n\ndef test_tc_1_email_field_retains_the_entered_text(page):\n    \"\"\"TC-1: Email field retains the entered text\n\n    Expected: The Email field displays the exact value not-an-email.\n    \"\"\"\n    app = LoginPage(page)\n    app.open()\n    app.email.fill(\"not-an-email\")\n    expect(app.email).to_have_value(\"not-an-email\")\n",
+          "spec": null,
+          "locatorsUsed": [
+            "el-2"
+          ],
+          "validation": {
+            "syntaxOk": true,
+            "blockedConstructs": [],
+            "problems": [],
+            "locatorReport": [
+              {
+                "elementId": "el-2",
+                "status": "ok",
+                "message": "Observed and unique"
+              }
+            ],
+            "ok": true
+          },
+          "warnings": [],
+          "createdBy": "tester",
+          "codeId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 5,
+          "approvedAt": null,
+          "idMap": {
+            "el-2": "el-2"
+          },
+          "repairOf": {
+            "oldInspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+            "newInspectionId": "3b687421-e682-46ec-bb5f-0bec9425eaab"
+          }
+        }
+      },
+      "versions": [
+        {
+          "versionId": 4,
+          "artifactType": "code",
+          "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 1,
+          "createdAt": "2026-12-11T21:44:06+00:00",
+          "note": "Generated from plan c052a675-6e3c-4feb-8783-7a63d339f6d8"
+        },
+        {
+          "versionId": 5,
+          "artifactType": "code",
+          "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 2,
+          "createdAt": "2026-12-11T21:44:07+00:00",
+          "note": "Edited by the tester"
+        },
+        {
+          "versionId": 6,
+          "artifactType": "code",
+          "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 3,
+          "createdAt": "2026-12-11T21:44:12+00:00",
+          "note": "Repair 9a9d28bd-8b6e-494e-a450-82b8ad683cc7: locator of el-2"
+        },
+        {
+          "versionId": 8,
+          "artifactType": "code",
+          "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 4,
+          "createdAt": "2026-12-11T21:44:29+00:00",
+          "note": "Restored from version 2"
+        },
+        {
+          "versionId": 9,
+          "artifactType": "code",
+          "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 5,
+          "createdAt": "2026-12-11T21:44:34+00:00",
+          "note": "Restored from version 3"
+        }
+      ]
+    },
+    "repairPanel": {
+      "diff": "--- code-c052a675-6e3c-4feb-8783-7a63d339f6d8 v2\n+++ code-c052a675-6e3c-4feb-8783-7a63d339f6d8 v3\n@@ -7,7 +7,7 @@\n BASE_URL = \"http://localhost:8000/login.html\"\n \n LOCATORS = {\n-    \"el-2\": {\"strategy\": \"role\", \"value\": \"textbox\", \"name\": \"Email\"},\n+    \"el-2\": {\"strategy\": \"role\", \"value\": \"textbox\", \"name\": \"Email address\"},\n }\n \n \n",
+      "restore": {
+        "versionId": 8,
+        "artifactType": "code",
+        "artifactId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "version": 4,
+        "createdAt": "2026-12-11T21:44:29+00:00",
+        "note": "Restored from version 2",
+        "payload": {
+          "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+          "status": "draft",
+          "source": "\"\"\"Generated by the Web Testing Assistant from approved plan c052a675-6e3c-4feb-8783-7a63d339f6d8.\n\nEvery locator lives in the LOCATORS table. Page objects and tests use find(page, element_id)\nand never contain raw locator strings. Reviewed example.\"\"\"\nfrom playwright.sync_api import expect\n\nBASE_URL = \"http://localhost:8000/login.html\"\n\nLOCATORS = {\n    \"el-2\": {\"strategy\": \"role\", \"value\": \"textbox\", \"name\": \"Email\"},\n}\n\n\ndef find(page, element_id):\n    loc = LOCATORS[element_id]\n    strategy = loc[\"strategy\"]\n    if strategy == \"role\":\n        return page.get_by_role(loc[\"value\"], name=loc.get(\"name\"))\n    if strategy == \"label\":\n        return page.get_by_label(loc[\"value\"])\n    if strategy == \"testid\":\n        return page.get_by_test_id(loc[\"value\"])\n    if strategy == \"id\":\n        return page.locator(\"[id=\" + repr(loc[\"value\"]) + \"]\")\n    return page.locator(loc[\"value\"])\n\n\nclass LoginPage:\n    def __init__(self, page):\n        self.page = page\n        self.email = find(page, \"el-2\")\n\n    def open(self):\n        self.page.goto(BASE_URL)\n\n\ndef test_tc_1_email_field_retains_the_entered_text(page):\n    \"\"\"TC-1: Email field retains the entered text\n\n    Expected: The Email field displays the exact value not-an-email.\n    \"\"\"\n    app = LoginPage(page)\n    app.open()\n    app.email.fill(\"not-an-email\")\n    expect(app.email).to_have_value(\"not-an-email\")\n",
+          "spec": null,
+          "locatorsUsed": [
+            "el-2"
+          ],
+          "validation": {
+            "syntaxOk": true,
+            "blockedConstructs": [],
+            "problems": [],
+            "locatorReport": [
+              {
+                "elementId": "el-2",
+                "status": "ok",
+                "message": "Observed and unique"
+              }
+            ],
+            "ok": true
+          },
+          "warnings": [],
+          "createdBy": "tester",
+          "codeId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+          "version": 4,
+          "approvedAt": null
+        }
+      },
+      "codePanelRefreshed": true
+    }
+  },
+  "usage": {
+    "calls": [
+      {
+        "logId": 1,
+        "loggedAt": "2026-12-11T21:43:51+00:00",
+        "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+        "sourceUrl": "http://localhost:8000/login.html",
+        "elementIds": [
+          "el-2"
+        ],
+        "goal": "Generate test plan",
+        "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "kind": "test_design",
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "inputTokens": 870,
+        "outputTokens": 115,
+        "tokenCountsEstimated": false,
+        "responseTimeMs": 647.4,
+        "cached": false,
+        "outputValid": true,
+        "fallbackUsed": false,
+        "fallbackReason": null
+      },
+      {
+        "logId": 2,
+        "loggedAt": "2026-12-11T21:43:57+00:00",
+        "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+        "sourceUrl": "http://localhost:8000/login.html",
+        "elementIds": [
+          "el-2"
+        ],
+        "goal": "Clarify test plan",
+        "planId": "c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "kind": "test_design",
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "inputTokens": 1042,
+        "outputTokens": 135,
+        "tokenCountsEstimated": false,
+        "responseTimeMs": 782.3,
+        "cached": false,
+        "outputValid": true,
+        "fallbackUsed": false,
+        "fallbackReason": null
+      },
+      {
+        "logId": 3,
+        "loggedAt": "2026-12-11T21:44:06+00:00",
+        "inspectionId": "5c7ec9c5-99fa-4edd-ad18-c8a9dbf91119",
+        "sourceUrl": "http://localhost:8000/login.html",
+        "goal": "Generate code for plan c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "codeId": "code-c052a675-6e3c-4feb-8783-7a63d339f6d8",
+        "codeVersion": 1,
+        "kind": "codegen",
+        "provider": "groq",
+        "model": "openai/gpt-oss-20b",
+        "inputTokens": 1606,
+        "outputTokens": 63,
+        "tokenCountsEstimated": false,
+        "responseTimeMs": 1076.6,
+        "cached": false,
+        "outputValid": true,
+        "fallbackUsed": false,
+        "fallbackReason": null
+      }
+    ],
+    "callCount": 3,
+    "fresh": 3,
+    "averageResponseTimeMs": 835.4,
+    "cachedCalls": 0,
+    "inputTokens": 3518,
+    "outputTokens": 313,
+    "estimatedTokenCalls": 0,
+    "fallbackCalls": 0,
+    "byKind": {
+      "codegen": {
+        "calls": 1,
+        "fresh": 1,
+        "averageResponseTimeMs": 1076.6
+      },
+      "test_design": {
+        "calls": 2,
+        "fresh": 2,
+        "averageResponseTimeMs": 714.8
+      }
+    },
+    "byPage": [
+      {
+        "sourceUrl": "http://localhost:8000/login.html",
+        "calls": 3,
+        "fresh": 3,
+        "averageResponseTimeMs": 835.4
+      }
+    ],
+    "session": {
+      "startedAt": "2026-12-11T21:43:39+00:00",
+      "calls": 3,
+      "fresh": 3,
+      "averageResponseTimeMs": 835.4
+    },
+    "browserTimeMs": {
+      "inspection": 3870.4
+    }
+  },
+  "draftRestorePreservedPreviouslyApprovedVersions": true
+}
