@@ -50,11 +50,11 @@ erDiagram
 - **Migrations:** databases created by the first starter version are upgraded in place: missing columns are added and filled from the stored JSON with `json_extract`.
 - **Legacy files:** old `data/<UUID>.json` snapshots are still readable by `load_inspection`.
 
-## Planned for Phase 2 (not created yet)
+## Phase 2 tables
 
-| Table | Purpose | Main columns |
+| Table | Purpose | Status |
 |---|---|---|
-| `runs` | Each approved test execution (G3) | `id`, `code_version_id`, `inspection_id`, `approved_at`, `started_at`, `finished_at`, `status`, `payload` (per-test outcome, failure details, screenshot paths) |
-| `repairs` | Each proposed locator repair and the tester decision (G4) | `id`, `run_id`, `old_inspection_id`, `new_inspection_id`, `element_id`, `status` (proposed / approved / rejected), `decided_at`, `payload` (old and new locator, evidence) |
+| `repairs` | Each proposed locator repair and the tester decision (G4): code and versions, old and new inspection, status, candidates, question, chosen element, applied code version. Status changes are guarded by the expected current status and a fixed transition table. | Implemented (`save_repairs`, `get_repair`, `list_repairs`, `update_repair`) |
+| `runs` | Each approved test execution (G3): code version, inspection, times, status, per-test outcome, failure details, screenshot paths | Part of the execution slice |
 
-Screenshots will be stored as files under `data/` with their paths in the `runs` payload, not as blobs in SQLite.
+Screenshots are stored as files under `data/` with their paths in the `runs` payload, not as blobs in SQLite. Code versions created by repairs go into `artifact_versions` like any other code version.

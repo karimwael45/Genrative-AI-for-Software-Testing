@@ -47,6 +47,15 @@ Inspections and model calls are stored in `data/assistant.sqlite3` (git-ignored)
 
 See the [test design and history walkthrough](docs/sections/08-test-design-and-versions.md).
 
+### Phase 2 maintenance after the page changes
+
+1. Open **Maintenance: rescan and repair**. Enter the inspection ID the code was built on and the code ID, then click **Rescan page**. A new snapshot is stored; the old one is kept.
+2. Read the change list (added, removed, changed elements with old and new values) and the repair cards.
+3. For an ambiguous change, choose one candidate and click **Use selected answer**. The assistant never chooses for you. A removed element is flagged and gets no repair.
+4. Click **Approve repair** (gate G4) for each repair you accept, or **Reject**. Each approval creates a new code version that changes only the locator and is validated again.
+
+See [assisted maintenance and G4](docs/sections/09-assisted-maintenance.md) and the [demo script](docs/sections/10-demo-script.md).
+
 ## API summary
 
 | Endpoint | Purpose |
@@ -63,6 +72,9 @@ See the [test design and history walkthrough](docs/sections/08-test-design-and-v
 | `GET/PUT /api/code/{id}` | Read a code version (`?version=N`); save a tester's edit as a new draft version. |
 | `POST /api/code/{id}/approve` | Gate G2: approve code that passes validation. |
 | `POST /api/code/{id}/revise` | `{feedback, runResult?}`: revise the tests; removed assertions are flagged. |
+| `POST /api/rescan` | `{inspectionId, codeId?}`: rescan the page, store a new inspection, return the diff and repair proposals. |
+| `GET /api/diff`, `GET /api/repairs`, `GET /api/repairs/{id}` | Compare two inspections; list and read repairs. |
+| `POST /api/repairs/{id}/answer`, `/approve`, `/reject` | Answer a clarification; approve (gate G4) or reject one repair. |
 | `GET /api/usage` | Every model call with tokens and model time, averages per kind, page and session (fresh calls only). |
 
 Request and response details: [`contracts/api.md`](contracts/api.md). Canonical models: `app/schemas.py`.

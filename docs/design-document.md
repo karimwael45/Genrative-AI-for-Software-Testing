@@ -1,6 +1,6 @@
-# Web Testing Assistant: Phase 1 Design Document
+# Web Testing Assistant: Design Document (Phase 1 and Phase 2)
 
-Human-in-the-loop assistant that helps a tester inspect a web page, design tests, generate Playwright code, run approved tests and maintain them after the page changes. Phase 1 delivers the architecture and a working guided inspection. Full detail per topic: [`docs/sections/`](sections/).
+Human-in-the-loop assistant that helps a tester inspect a web page, design tests, generate Playwright code, run approved tests and maintain them after the page changes. Phase 1 delivered the architecture and a guided inspection; Phase 2 adds test design (G1), code generation (G2), versioning, assisted maintenance (G4) and usage visibility. Sections 1 to 7 describe the Phase 1 base that Phase 2 builds on. Full detail per topic: [`docs/sections/`](sections/).
 
 **Rules the design follows:** free-tier or local models only; every output cites elements that were actually observed; page content is data, never instructions; the browser runs in a separate process limited to approved targets; every inspection is stored so later steps use what was really observed.
 
@@ -162,8 +162,8 @@ flowchart LR
 | **G0** Target | 1 (enforced) | The page to inspect; only allowlisted origins open. | Scheme, no credentials in URL, origin allowlist, checked in the backend and again in the runner. |
 | **G1** Test plan | 2 | Test cases (steps, expected results), after edits and clarification. | Steps cite stored element IDs only; unknown behaviour becomes a question. |
 | **G2** Code review | 2 | Generated Playwright POM code. | Syntax check; each locator re-checked against the stored inspection (`matchCount == 1`). |
-| **G3** Execution | 2 | An explicit "run". | Only approved code versions run, in the isolated runner. |
-| **G4** Repair | 2 | Each locator repair, one at a time, with evidence. | Rescan diff; ambiguous matches are asked about, never chosen silently. |
+| **G3** Execution | 2 | An explicit "run". | Only approved code versions run, in the isolated runner. Owned by the execution slice (see section 10 for status). |
+| **G4** Repair | 2 (enforced) | Each locator repair, one at a time, with evidence. | Rescan diff; ambiguous matches are asked about, never chosen silently; only a `proposed` repair can be approved; the result is a new, revalidated code version. Details: [section 9](sections/09-assisted-maintenance.md). |
 
 **Validation implemented in Phase 1:** URL scope (G0); runner output schema; locator uniqueness recorded as `matchCount` and `unique`; selected IDs must exist in the stored inspection; model output grounding check; page text treated as untrusted data. **Human interaction in Phase 1:** testing goal and element selection in the UI; scope and clarification answers are supported by the API and runner.
 
@@ -221,11 +221,11 @@ SQLite (`data/assistant.sqlite3`, git-ignored): one file, no server, works from 
 | `logs` | One row per model call: goal, selected IDs, model, tokens, response time, cache flag, grounding result. |
 | `artifact_versions` | Versioned test cases and code (Phase 2). Restore saves an old payload as a new version, so history is never rewritten. |
 
-Planned for Phase 2: `runs` (approved executions, outcomes, screenshot paths) and `repairs` (proposed repairs and the tester's decision). Writes use transactions that roll back on error, and runner output is validated before it is stored.
+Phase 2 adds `repairs` (implemented: proposed repairs, candidates, the tester's decision and the applied code version) and `runs` (approved executions, outcomes, screenshot paths; part of the execution slice). `artifact_versions` holds test plans and code, including code versions created by repairs. Writes use transactions that roll back on error, and runner output is validated before it is stored.
 
 ## 8. From inspection to generation, execution and maintenance
 
-[Phase 2 test design and artifact history](sections/08-test-design-and-versions.md) describes the plan lifecycle, gate G1, and the version tools used by design, code, and maintenance.
+Phase 2 details: [test design, G1 and versions](sections/08-test-design-and-versions.md), [code generation, G2 and usage](sections/07-code-generation-and-usage.md), [maintenance and G4](sections/09-assisted-maintenance.md).
 
 ```mermaid
 flowchart LR
@@ -244,7 +244,7 @@ The stored inspection is the single source of truth. Nothing downstream may inve
 |---|---|---|
 | Generation | Element IDs and locators with `unique` | Test cases cite stored IDs only (G1); POM code prefers locators proven unique and is syntax- and locator-checked (G2). |
 | Execution | Locators as the expected page state | Locators are re-verified before a run, so drift is reported instead of producing false failures (G3). |
-| Maintenance | The previous snapshot of the same URL as baseline | Rescan, diff (added, removed, changed elements), evidence-backed repair candidates, clarification when ambiguous (G4); each approved repair becomes a new code version. |
+| Maintenance | The inspection the code was built on, as baseline | Rescan, diff (added, removed, changed elements), evidence-backed repair candidates from deterministic scoring, clarification when ambiguous (G4); each approved repair becomes a new, revalidated code version that moves to the new scan's element IDs. |
 
 ## 9. Resource assumptions
 
@@ -260,8 +260,31 @@ Assumptions: one tester, one machine, one inspection at a time; small to medium 
 
 ## 10. Limitations and status
 
-- The runner is a separate OS process, not an OS sandbox; it runs as the same user. Network scope relies on the allowlist: the origin is checked before launch and on the final URL after load, but in-page navigations and sub-requests are **not blocked while the page loads** (P1).
-- Implemented: G0, URL and schema validation, headed inspection with locators and match counts, storage, grounded model call with logging, element selection and goal.
-- Phase 2: G1-G4, test generation, execution, rescan and repair, versioning with diffs.
+**Limitations**
+- The runner is a separate OS process, not an OS sandbox; it runs as the same user. Network scope relies on the allowlist: the origin is checked before launch and on the final URL after load, but in-page navigations and sub-requests are **not blocked while the page loads**.
+- Generated code is checked statically and against stored locators; whether it passes on the live page is decided by execution.
+- The model never writes code (it chooses assertions only), and a model can choose weak assertions; the tester reviews them at G2.
+- Maintenance repairs locators only, with first-estimate scoring thresholds; other page changes are reported, not repaired. Full list: [section 9](sections/09-assisted-maintenance.md#known-limits).
+- Free-tier model limits apply; the fallback chain ends in a labelled offline mock that is never evidence.
+- The inspector needs a visible desktop session (headed Chromium).
+
+**Status**
+
+| Area | State |
+|---|---|
+| G0, inspection, storage, grounded model call (Phase 1) | Done |
+| Test design and G1, versions with diff and restore | Done and merged |
+| Code generation, validation, G2, revision, usage panel | Done and merged |
+| Assisted maintenance and G4 | Done and merged (unit and browser tests) |
+| Execution (G3), run results, feedback, rerun after repair | Owned by the execution slice; not in the main branch when this was written |
+| Evidence and demo recording | See [section 10 of the sections folder](sections/10-demo-script.md) |
+
+## 11. Setup
+
+See the README for the full steps. In short: create a venv, `pip install -r requirements.txt`, `python -m playwright install chromium`, copy `.env.example` to `.env` and add a Groq key, add the target origin to `allowed_origins` in `config/settings.yaml`, then `python -m uvicorn app.app:app --host 127.0.0.1 --port 8000`. Tests: `python -m pytest -q` (the browser tests in `e2e/` need a desktop session).
+
+## 12. Demonstration
+
+The step-by-step script, with who clicks what for each of the 11 steps, is in [`sections/10-demo-script.md`](sections/10-demo-script.md).
 
 *Sources: [`sections/`](sections/) (full text) and [`diagrams/`](diagrams/) (editable Mermaid).*
