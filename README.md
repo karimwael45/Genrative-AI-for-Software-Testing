@@ -126,7 +126,7 @@ Setup:
 1. Copy `.env.example` to `.env` and paste your key (for example `GROQ_API_KEY=...` from console.groq.com). Never commit it.
 2. Check the setup without the UI or browser: `python -m model.cli --goal "Check invalid email handling" --ids el-1 el-2` (element IDs are separated by spaces, not commas). Add `--provider ollama` to force a provider, and `--answer "..."` to reply to a clarification question.
 3. Save evidence from a real inspection: `python -m model.cli --inspection evidence/inspection_output.json --goal "..." --ids <id1> <id2> --save evidence/model_usage_log.json`
-4. Try code generation without the UI: `python -m model.codegen_cli --inspection evidence/inspection_output.json --plan contracts/sample-plan.json` (add `--provider ollama` to force one provider, `--out generated_test.py` to save the code, `--seed plan-1` to store the plan so the UI can generate from plan ID `plan-1`; seeding is a development shortcut and only accepts an already approved plan file).
+4. Try code generation without the UI: `python -m model.codegen_cli --inspection evidence/inspection_output.json --plan contracts/sample-plan.json` (add `--provider ollama` to force one provider, `--out generated_test.py` to save the code, `--save <log.json>` to append the call to a usage log for evidence, `--seed plan-1` to store the plan so the UI can generate from plan ID `plan-1`; seeding is a development shortcut and only accepts an already approved plan file).
 
 ## Tests and evidence
 

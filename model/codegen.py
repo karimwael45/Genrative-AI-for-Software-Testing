@@ -15,8 +15,9 @@ import keyword
 import re
 from urllib.parse import urljoin, urlsplit
 
+from model import model as model_module
 from model.code_validation import locator_table, origin_of
-from model.model import _clip, element_record, load_model_config, PROMPT_DIR
+from model.model import _clip, element_record, PROMPT_DIR
 from model.providers import complete
 from model.validation import parse_model_json
 
@@ -31,6 +32,16 @@ MAX_TEXT = 200
 # large page cannot flood the prompt.
 MAX_PROMPT_ELEMENTS = 30
 MOCK_REASON = "The offline mock provider cannot decide assertions; configure a real provider and retry"
+
+
+def load_config() -> dict:
+    """The model config, resolved at call time.
+
+    Looked up on model.model rather than bound at import, so a harness that replaces
+    model.model.load_model_config (e2e/servers/serve_app.py points the providers at the
+    fake model server) also redirects code generation.
+    """
+    return model_module.load_model_config()
 
 
 class CodegenError(ValueError):
@@ -353,7 +364,7 @@ def render_source(spec: dict, table: dict, elements: dict, plan_id: str | None) 
 
 def generate_code(plan: dict, inspection: dict, cfg: dict | None = None) -> dict:
     """Approved plan + stored inspection -> {source, spec, locatorsUsed, warnings, usage}."""
-    cfg = cfg if cfg is not None else load_model_config()
+    cfg = cfg if cfg is not None else load_config()
     elements = {e["id"]: e for e in inspection["elements"]}
     spec, warnings, usage = build_spec(plan, inspection, cfg)
     table = {i: pick_locator(elements[i]) for i in _used_ids(spec)}
@@ -376,7 +387,7 @@ def revise_code(code: dict, feedback: str, run_result: str | None, inspection: d
     if not isinstance(code.get("spec"), dict):
         raise CodegenError("This code was edited by hand, so it cannot be revised automatically; "
                            "edit it directly or generate it again from the plan")
-    cfg = cfg if cfg is not None else load_model_config()
+    cfg = cfg if cfg is not None else load_config()
     spec = json.loads(json.dumps(code["spec"]))
     table = locator_table(code["source"])
     if table is None:

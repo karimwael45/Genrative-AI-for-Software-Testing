@@ -54,3 +54,27 @@ Every model call (inspection suggestions, code generation, revision) is one row 
 - A model can choose weak assertions. The tester reviews them at G2 and the revision report shows weakening, but the assistant cannot judge whether an assertion is meaningful.
 - Hand-edited code cannot be revised automatically (the stored spec no longer matches); edit it directly or generate it again.
 - Revision can only use elements already in the code's `LOCATORS` table.
+
+## Trying it and recording evidence
+
+Without the server or the UI:
+
+```powershell
+python -m model.codegen_cli --inspection evidence/inspection_output.json --plan contracts/sample-plan.json `
+  --out evidence/phase2-mohamed/generated_test.py --save evidence/phase2-mohamed/codegen_usage_log.json
+```
+
+`--out` writes the generated code, `--save` appends one record per call (provider, model, tokens, model-only
+response time, the validation report, the test case IDs and anything skipped) to a JSON list, the same shape
+`model/cli.py` uses for inspection suggestions. `--seed plan-1` additionally stores the inspection and the
+plan so the UI can generate from plan ID `plan-1`; it is a development shortcut and only accepts a plan file
+that is already approved. A mock reply never reaches a usage record, because the mock provider cannot choose
+assertions and generation stops before that.
+
+## Tests
+
+`tests/test_codegen.py`, `tests/test_routes_code.py` and `tests/test_code_sample.py` cover generation,
+validation, the gates and usage with a stubbed provider. `e2e/test_phase2_code_ui.py` drives the panel in a
+real browser against the fake model server: G1 refusal, generation, the validation report, G2 approval, a
+hand edit that cannot be approved, a revision, and the usage panel.
+
