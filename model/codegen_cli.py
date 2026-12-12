@@ -2,6 +2,8 @@
 
   python -m model.codegen_cli --inspection evidence/inspection_output.json --plan contracts/sample-plan.json
   python -m model.codegen_cli ... --provider ollama --out generated_test.py
+  python -m model.codegen_cli ... --out evidence/phase2-mohamed/generated_test.py \
+                                  --save evidence/phase2-mohamed/codegen_usage_log.json
   python -m model.codegen_cli ... --seed plan-1     # store inspection + plan so the UI can generate from "plan-1"
 
 --seed is a DEVELOPMENT shortcut for trying slice B before the test-plan screens exist. The real
@@ -10,8 +12,12 @@ status is already "approved" and never approves anything itself.
 """
 import argparse
 import json
+import platform
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
+
+from model.cli import append_log
 
 from model.code_validation import validate_code
 from model.codegen import CodegenError, generate_code
@@ -30,6 +36,7 @@ def main() -> int:
     parser.add_argument("--provider", choices=["groq", "gemini", "ollama", "mock"],
                         help="force one provider (no fallbacks)")
     parser.add_argument("--out", help="write the generated code to this file")
+    parser.add_argument("--save", help="append this call to a JSON usage log (evidence)")
     parser.add_argument("--seed", metavar="PLAN_ID", help="development only: store the inspection and the plan")
     args = parser.parse_args()
 
@@ -50,6 +57,7 @@ def main() -> int:
 
     validation = validate_code(out["source"], inspection)
     if args.out:
+        Path(args.out).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out).write_text(out["source"], encoding="utf-8")
     else:
         print(out["source"])
@@ -66,6 +74,35 @@ def main() -> int:
               f"tokens in/out {usage['inputTokens']}/{usage['outputTokens']}"
               f"{' (estimated)' if usage['tokenCountsEstimated'] else ''}"
               f"{', FALLBACK: ' + usage['fallbackReason'] if usage['fallbackUsed'] else ''}", file=sys.stderr)
+
+    if args.save:
+        # No mock guard is needed: the mock provider cannot choose assertions, so generation
+        # already failed above and nothing reaches this point with provider "mock".
+        if not usage:
+            print("Error: no model call was made (the plan already carries its assertions), "
+                  "so there is no usage record to save.", file=sys.stderr)
+            return 1
+        record = {
+            "loggedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "call": "codegen", "inspectionFile": args.inspection, "planFile": args.plan,
+            "planId": plan.get("planId"), "sourceUrl": inspection["sourceUrl"],
+            "goal": f"Generate Playwright POM code for plan {plan.get('planId')}",
+            "testCaseIds": [t["id"] for t in out["spec"]["tests"]],
+            "skipped": out["spec"]["skipped"], "warnings": out["warnings"],
+            "locatorsUsed": out["locatorsUsed"], "codeFile": args.out, "codeChars": len(out["source"]),
+            "validation": validation,
+            "setup": {"provider": usage["provider"], "model": usage["model"],
+                      "temperature": cfg.get("temperature"), "maxOutputTokens": cfg.get("max_output_tokens"),
+                      "host": f"{platform.system()} {platform.release()}, Python {platform.python_version()}"},
+            **usage,
+        }
+        try:
+            Path(args.save).parent.mkdir(parents=True, exist_ok=True)
+            append_log(args.save, record)
+        except ValueError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        print(f"--- saved the usage record to {args.save}", file=sys.stderr)
 
     if args.seed:
         from app import storage

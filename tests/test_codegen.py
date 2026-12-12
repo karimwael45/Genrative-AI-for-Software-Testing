@@ -193,6 +193,14 @@ class GenerateTests(unittest.TestCase):
             generate(plan([]))
 
 
+class ConfigResolutionTests(unittest.TestCase):
+    def test_the_config_is_read_at_call_time(self):
+        """serve_app (and any harness) replaces model.model.load_model_config after import."""
+        import model.model as model_module
+        with mock.patch.object(model_module, "load_model_config", return_value={"max_field_chars": 7}):
+            self.assertEqual(codegen.load_config(), {"max_field_chars": 7})
+
+
 class ValidateTests(unittest.TestCase):
     BASE = ('from playwright.sync_api import expect\n\nBASE_URL = "http://localhost:8000/login"\n\n'
             'LOCATORS = {\n    "el-1": {"strategy": "label", "value": "Email"},\n}\n\n\n'
@@ -335,7 +343,7 @@ class CliTests(unittest.TestCase):
         out, err = io.StringIO(), io.StringIO()
         with mock.patch("sys.argv", argv), \
                 mock.patch.object(codegen, "complete", return_value=reply(self.REPLY)), \
-                mock.patch.object(codegen, "load_model_config", return_value=CFG), \
+                mock.patch.object(codegen, "load_config", return_value=CFG), \
                 mock.patch.object(codegen_cli, "load_model_config", return_value=CFG), \
                 contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = codegen_cli.main()
@@ -347,6 +355,41 @@ class CliTests(unittest.TestCase):
         self.assertIn("LOCATORS = {", out)
         self.assertIn("validation: OK", err)
         self.assertIn("tokens in/out 120/40", err)
+
+    def test_save_appends_a_usage_record_for_the_evidence_log(self):
+        import tempfile
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as tmp:
+            # a folder that does not exist yet, as in the documented evidence command
+            log = Path(tmp) / "phase2-mohamed" / "codegen_usage_log.json"
+            code, _, err = self.run_cli("--save", str(log),
+                                        "--out", str(Path(tmp) / "phase2-mohamed" / "generated_test.py"))
+            self.assertEqual(code, 0, err)
+            records = json.loads(log.read_text(encoding="utf-8"))
+            self.assertEqual(len(records), 1)
+            record = records[0]
+            self.assertEqual((record["call"], record["provider"], record["testCaseIds"]),
+                             ("codegen", "groq", ["TC-1"]))
+            self.assertEqual((record["inputTokens"], record["outputTokens"]), (120, 40))
+            self.assertTrue(record["validation"]["ok"])
+            self.assertTrue(record["setup"]["host"])
+            self.assertTrue(Path(record["codeFile"]).exists())
+            self.run_cli("--save", str(log))
+            self.assertEqual(len(json.loads(log.read_text(encoding="utf-8"))), 2)
+
+    def test_save_refuses_when_no_model_call_was_made(self):
+        import tempfile
+        from pathlib import Path
+        plan = json.loads((self.ROOT / "contracts/sample-plan.json").read_text(encoding="utf-8-sig"))
+        plan["testCases"][0]["assertions"] = [{"kind": "text_visible", "text": "allowlist"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            plan_file = Path(tmp) / "plan.json"
+            plan_file.write_text(json.dumps(plan), encoding="utf-8")
+            log = Path(tmp) / "log.json"
+            code, _, err = self.run_cli("--plan", str(plan_file), "--save", str(log))
+            self.assertEqual(code, 1)
+            self.assertIn("no model call", err)
+            self.assertFalse(log.exists())
 
     def test_seed_stores_the_plan_for_the_ui(self):
         import tempfile

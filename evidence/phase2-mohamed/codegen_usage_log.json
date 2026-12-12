@@ -1,0 +1,58 @@
+[
+  {
+    "loggedAt": "2026-12-12T11:24:32+00:00",
+    "call": "codegen",
+    "inspectionFile": "evidence/inspection_output.json",
+    "planFile": "contracts/sample-plan.json",
+    "planId": "plan-sample",
+    "sourceUrl": "http://localhost:8000/index.html",
+    "goal": "Generate Playwright POM code for plan plan-sample",
+    "testCaseIds": [
+      "TC-1"
+    ],
+    "skipped": [],
+    "warnings": [],
+    "locatorsUsed": [
+      "el-1",
+      "el-2"
+    ],
+    "codeFile": "evidence/phase2-mohamed/generated_test.py",
+    "codeChars": 1748,
+    "validation": {
+      "syntaxOk": true,
+      "blockedConstructs": [],
+      "problems": [],
+      "locatorReport": [
+        {
+          "elementId": "el-1",
+          "status": "ok",
+          "message": "Observed and unique"
+        },
+        {
+          "elementId": "el-2",
+          "status": "ok",
+          "message": "Observed and unique"
+        }
+      ],
+      "ok": true
+    },
+    "setup": {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "temperature": 0.2,
+      "maxOutputTokens": 1500,
+      "host": "Windows 11, Python 3.14.3"
+    },
+    "kind": "codegen",
+    "provider": "groq",
+    "model": "openai/gpt-oss-20b",
+    "inputTokens": 1949,
+    "outputTokens": 102,
+    "tokenCountsEstimated": false,
+    "responseTimeMs": 983.1,
+    "cached": false,
+    "outputValid": true,
+    "fallbackUsed": false,
+    "fallbackReason": null
+  }
+]

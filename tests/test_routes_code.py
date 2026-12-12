@@ -40,7 +40,7 @@ class CodeApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         patches = [mock.patch.object(storage, "DATA_DIR", Path(self.tmp.name)),
-                   mock.patch.object(codegen, "load_model_config", return_value={"max_field_chars": 200}),
+                   mock.patch.object(codegen, "load_config", return_value={"max_field_chars": 200}),
                    mock.patch("app.routes_code.generate_code", wraps=codegen.generate_code)]
         for p in patches:
             p.start()
