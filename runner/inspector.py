@@ -60,7 +60,7 @@ def _count_locator(page, candidate: dict) -> int:
 def _attributes(element: dict) -> dict:
     keys = (
         "id", "name", "type", "role", "href", "placeholder", "aria-label",
-        "title", "data-testid", "required", "disabled", "checked",
+        "title", "data-testid", "data-qa", "data-test", "data-cy", "required", "disabled", "checked",
         "readonly", "multiple",
     )
     attributes = {}
@@ -149,6 +149,7 @@ def inspect_page(url: str, scope: dict | None = None):
                             role: attr('role'), href: attr('href'),
                             placeholder: attr('placeholder'), 'aria-label': attr('aria-label'),
                             title: attr('title'), 'data-testid': attr('data-testid'),
+                            'data-qa': attr('data-qa'), 'data-test': attr('data-test'), 'data-cy': attr('data-cy'),
                             required: booleanAttr('required'), disabled: booleanAttr('disabled'),
                             checked: booleanAttr('checked'), readonly: booleanAttr('readonly'),
                             multiple: booleanAttr('multiple'), text: directText
@@ -161,7 +162,9 @@ def inspect_page(url: str, scope: dict | None = None):
                 tag = observed["tag"]
                 if tag == "input":
                     input_type = (observed.get("type") or "text").lower()
-                    role = "checkbox" if input_type == "checkbox" else "radio" if input_type == "radio" else "textbox"
+                    role = {"checkbox": "checkbox", "radio": "radio", "submit": "button",
+                            "button": "button", "reset": "button", "number": "spinbutton",
+                            "range": "slider"}.get(input_type, "textbox")
                 elif tag == "button":
                     role = "button"
                 elif tag == "a":
@@ -182,6 +185,20 @@ def inspect_page(url: str, scope: dict | None = None):
                     "text" if observed.get("text") else "tag"
 
                 locator_candidates = []
+                if tag == "a" and observed.get("href"):
+                    css = f'a[href="{css_escape(observed["href"])}"]'
+                    candidate = {"strategy": "css", "value": css}
+                    match_count = _count_locator(page, candidate)
+                    candidate.update(matchCount=match_count, unique=match_count == 1)
+                    locator_candidates.append(candidate)
+                # Common testing attributes disambiguate repeated labels across forms.
+                for attribute in ("data-qa", "data-test", "data-cy"):
+                    if observed.get(attribute):
+                        css = f'[{attribute}="{css_escape(observed[attribute])}"]'
+                        candidate = {"strategy": "css", "value": css}
+                        match_count = _count_locator(page, candidate)
+                        candidate.update(matchCount=match_count, unique=match_count == 1)
+                        locator_candidates.append(candidate)
                 if observed.get("data-testid"):
                     value = observed["data-testid"]
                     candidate = {"strategy": "testid", "value": value, "matchCount": 0, "unique": False}

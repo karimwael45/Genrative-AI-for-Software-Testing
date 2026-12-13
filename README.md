@@ -130,6 +130,11 @@ Setup:
 
 ## Tests and evidence
 
+Automation Exercise live verification and known limits: [verification report](docs/automationexercise-verification.md).
+Run `python -m scripts.verify_automationexercise` explicitly to inspect the practice site,
+create reviewed test artifacts, and run eight Home-first browser checks. This is a
+separate verification harness; the integrated G3 execution feature is still unfinished.
+
 ```powershell
 python -m unittest discover -s tests
 ```
