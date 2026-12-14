@@ -33,3 +33,12 @@
 .execution-error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin: .5rem 0; }
 #execution-artifacts { display: grid; gap: .5rem; }
 #execution-history { max-width: 100%; min-height: 2.875rem; padding: .65rem .875rem; border: 1px solid var(--control-edge); border-radius: .75rem; background: var(--well); color: var(--text); font: inherit; }
+#execution-dialog { width: min(34rem, 90vw); background: var(--well); color: var(--text); border: 1px solid var(--control-edge); border-radius: 1rem; padding: 1.5rem; }
+#execution-dialog::backdrop { background: rgb(0 0 0 / 55%); }
+#execution-dialog form { display: flex; justify-content: end; }
+#execution-source { max-height: 38vh; overflow: auto; }
+#execution-tests table { width: 100%; table-layout: fixed; overflow-wrap: anywhere; }
+#execution-tests th, #execution-tests td { text-align: left; vertical-align: top; padding: .5rem; border-bottom: 1px solid var(--control-edge); }
+#execution-tests th:first-child { width: 52%; }
+#execution-artifacts a { overflow-wrap: anywhere; min-width: 0; display: block; }
+#execution-artifacts img { display: block; width: min(100%, 22rem); margin: .5rem 0; border: 1px solid var(--control-edge); }

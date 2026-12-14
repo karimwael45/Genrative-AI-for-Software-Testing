@@ -16,6 +16,12 @@ DB_NAME = "assistant.sqlite3"
 ARTIFACT_TYPES = {"testcases", "code"}
 
 SCHEMA = (
+    """CREATE TABLE IF NOT EXISTS runs (
+        id TEXT PRIMARY KEY, code_id TEXT NOT NULL, consent TEXT UNIQUE NOT NULL,
+        expires REAL, payload TEXT NOT NULL)""",
+    """CREATE INDEX IF NOT EXISTS runs_code ON runs(code_id)""",
+    """CREATE TABLE IF NOT EXISTS run_images (
+        run_id TEXT, artifact_id TEXT, png BLOB NOT NULL, PRIMARY KEY(run_id, artifact_id))""",
     """CREATE TABLE IF NOT EXISTS inspections (
         id TEXT PRIMARY KEY, source_url TEXT, inspected_at TEXT, payload TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS logs (

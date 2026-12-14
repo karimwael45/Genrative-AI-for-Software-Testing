@@ -16,6 +16,7 @@ from app.routes_code import router as code_router
 from app.routes_usage import router as usage_router
 from app.routes_design import router as design_router
 from app.routes_versions import router as versions_router
+from app.routes_runs import router as runs_router
 
 ROOT = Path(__file__).resolve().parents[1]
 app = FastAPI(title="Web Testing Assistant")
@@ -24,6 +25,7 @@ app.include_router(code_router)
 app.include_router(usage_router)
 app.include_router(design_router)
 app.include_router(versions_router)
+app.include_router(runs_router)
 app.mount("/web", StaticFiles(directory=ROOT / "web"), name="web")
 
 @app.exception_handler(RequestValidationError)

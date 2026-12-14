@@ -28,12 +28,14 @@
     $("execution-consent").disabled = !ready;
     if (!ready) $("execution-consent").checked = false;
     $("execution-run").disabled = !ready || !$("execution-consent").checked;
-    $("execution-run").textContent = runs.some(r => r.codeVersion === code?.version) ? "Approve and rerun" : "Approve and run";
+    $("execution-run").textContent = selected ? "Approve and rerun" : "Approve and run";
     $("execution-refresh").disabled = busy;
     $("execution-code-id").disabled = busy;
     $("execution-code").textContent = code
       ? `${code.codeId} · version ${code.version} · ${code.status}${editable() ? "" : " · save/review the code editor first"}`
       : "Generate or load code to prepare a run.";
+    $("execution-history").disabled = busy;
+    $("execution-note").disabled = $("execution-save").disabled = busy || !selected || active(selected);
     $("execution-feedback").disabled = !selected || active(selected) || busy ||
       selected.codeVersion !== code?.version || !editable() || !failureText(selected);
   }
@@ -83,15 +85,25 @@
       node("p", selected.startedAt ? `Started ${selected.startedAt}${selected.finishedAt ? " · Finished " + selected.finishedAt : ""}` : selected.status === "queued" ? "Not started yet." : "Start time not reported.", "hint"));
     if (selected.codeVersion !== code.version) $("execution-summary").append(node("p", "Historical result: this is not evidence for the currently selected code version.", "hint"));
     if (selected.error) $("execution-summary").append(node("pre", selected.error, "execution-error"));
-    const list = node("ul", null, "check-list");
+    const table = node("table");
+    const header = table.createTHead().insertRow();
+    for (const label of ["Test", "Outcome", "Time"]) header.append(node("th", label));
+    const body = table.createTBody();
     selected.tests.forEach(test => {
-      const li = node("li", null, test.status === "passed" ? "check-ok" : ["failed", "error"].includes(test.status) ? "check-bad" : "check-warn");
-      li.append(node("strong", `${test.testId}: ${test.title} — ${test.status}`));
-      if (test.durationMs != null) li.append(node("span", ` · ${Number(test.durationMs).toFixed(1)} ms`));
-      if (test.error) li.append(node("pre", test.error, "execution-error"));
-      list.append(li);
+      const row = body.insertRow();
+      const title = row.insertCell();
+      title.append(node("strong", test.testId), node("div", test.title));
+      if (test.error) {
+        const details = node("details");
+        details.open = true;
+        details.append(node("summary", "Details"), node("pre", test.error, "execution-error"));
+        title.append(details);
+      }
+      row.insertCell().textContent = test.status;
+      row.insertCell().textContent = test.durationMs == null ? "—" : Number(test.durationMs).toFixed(1) + " ms";
     });
-    $("execution-tests").replaceChildren(list);
+    $("execution-tests").replaceChildren(table);
+    $("execution-note").value = selected.feedback || "";
     const artifacts = $("execution-artifacts");
     artifacts.replaceChildren(node("h4", "Evidence"));
     if (!selected.artifacts.length) artifacts.append(node("p", "No evidence files reported.", "hint"));
@@ -101,6 +113,11 @@
       link.href = `/api/runs/${encodeURIComponent(selected.runId)}/artifacts/${encodeURIComponent(a.artifactId)}`;
       link.target = "_blank";
       link.rel = "noopener noreferrer";
+      const image = node("img");
+      image.alt = a.name;
+      image.loading = "lazy";
+      image.src = link.href;
+      link.append(image);
       artifacts.append(link);
     });
     sync();
@@ -172,14 +189,29 @@
     sync();
   });
   $("execution-consent").addEventListener("change", sync);
-  $("execution-run").addEventListener("click", async () => {
+  const dialog = $("execution-dialog");
+  $("execution-run").addEventListener("click", () => {
+    $("execution-target").textContent = code.codeId + " · version " + code.version;
+    $("execution-source").textContent = code.source;
+    dialog.returnValue = "cancel";
+    dialog.showModal();
+  });
+  dialog.addEventListener("close", async () => {
+    if (dialog.returnValue !== "run") {
+      $("execution-consent").checked = false;
+      sync();
+      return;
+    }
     if ($("execution-run").disabled) return;
     const token = epoch;
     const request = { codeId: code.codeId, codeVersion: code.version, approved: true };
     busy = true; $("execution-consent").checked = false; sync();
     status("Submitting your approval for one execution…");
     try {
-      const value = await api("/api/runs", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request) });
+      const url = selected ? `/api/runs/${selected.runId}/rerun` : "/api/runs";
+      const value = await api(url, { method: "POST", headers: {
+        "Content-Type": "application/json", "Idempotency-Key": crypto.randomUUID(),
+      }, body: JSON.stringify(request) });
       if (token !== epoch) return;
       const run = validateRun(value);
       if (run.codeVersion !== request.codeVersion) throw new Error("The service returned a different code version.");
@@ -198,12 +230,38 @@
   $("execution-history").addEventListener("change", e => {
     selected = runs.find(r => r.runId === e.target.value); render();
   });
-  $("execution-feedback").addEventListener("click", () => {
+  async function saveFeedback() {
+    const feedback = $("execution-note").value.trim();
+    if (!feedback) { status("Enter feedback first.", "error"); return false; }
+    const token = epoch;
+    busy = true; sync();
+    try {
+      const result = await api(`/api/runs/${selected.runId}/feedback`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ feedback }),
+      });
+      if (epoch !== token) return false;
+      selected.feedback = validateRun(result).feedback;
+      status("Feedback saved.");
+      return true;
+    } catch (error) {
+      if (epoch === token) status(error.message, "error");
+      return false;
+    } finally {
+      if (epoch === token) { busy = false; sync(); }
+    }
+  }
+  $("execution-save").addEventListener("click", saveFeedback);
+  $("execution-feedback").addEventListener("click", async () => {
+    if ($("execution-note").value.trim() && !await saveFeedback()) return;
     if ($("execution-feedback").disabled) return;
     document.dispatchEvent(new CustomEvent("code:run-feedback", { detail: {
-      codeId: selected.codeId, version: selected.codeVersion,
+      codeId: selected.codeId, version: selected.codeVersion, feedback: selected.feedback,
       failure: `Run ${selected.runId} · version ${selected.codeVersion}\n${failureText(selected)}`.slice(0, 4000),
     }}));
+  });
+  document.addEventListener("code:repaired", e => {
+    if (editor?.code?.codeId !== e.detail) load(e.detail);
   });
   document.addEventListener("code:state", e => {
     editor = e.detail;

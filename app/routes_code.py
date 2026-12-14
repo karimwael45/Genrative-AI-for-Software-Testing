@@ -130,6 +130,8 @@ def revise(code_id: str, body: CodeRevise):
     except ProviderError as exc:
         return error(503, str(exc))
     log_id = _log_usage(out["usage"], inspection, f"Revise code {code_id}: {body.feedback[:80]}", codeId=code_id)
+    if body.runResult and any(change["removed"] or change["weakened"] for change in out["assertionChanges"]):
+        return error(409, "Revision would remove or weaken a check. Keep the original assertions.", logId=log_id)
     extras = {k: out[k] for k in ("assertionChanges", "unclear", "notes", "usage")} | {"logId": log_id}
     if out["source"] == current["source"]:
         return {**current, **extras, "warnings": out["warnings"], "saved": False}
