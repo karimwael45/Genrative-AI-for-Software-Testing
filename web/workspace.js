@@ -3,6 +3,9 @@
   const track = nav.querySelector(".workspace-nav-track");
   const tabs = [...track.querySelectorAll("a")];
   const panels = [...document.querySelectorAll("[data-workspace-panel]")];
+  const scrollPositions = new Map();
+  let activePanel;
+  history.scrollRestoration = "manual";
 
   function positionPill() {
     const active = track.querySelector('[aria-current="page"]');
@@ -17,18 +20,20 @@
   }
 
   function showPanel(id) {
+    if (activePanel && activePanel !== id) scrollPositions.set(activePanel, window.scrollY);
     panels.forEach(panel => { panel.hidden = panel.id !== id; });
     tabs.forEach(tab => {
       if (tab.hash === "#" + id) tab.setAttribute("aria-current", "page");
       else tab.removeAttribute("aria-current");
     });
     positionPill();
+    activePanel = id;
   }
 
   function openPanel(id) {
     if (location.hash !== "#" + id) history.pushState(null, "", "#" + id);
     showPanel(id);
-    window.scrollTo(0, 0);
+    window.scrollTo(0, scrollPositions.get(id) ?? 0);
   }
 
   function restorePanel() {
@@ -37,7 +42,7 @@
     const panel = target?.closest("[data-workspace-panel]");
     showPanel(panel?.id || "inspection-panel");
     if (target && target !== panel) target.scrollIntoView();
-    else window.scrollTo(0, 0);
+    else window.scrollTo(0, scrollPositions.get(activePanel) ?? 0);
   }
 
   document.addEventListener("click", event => {

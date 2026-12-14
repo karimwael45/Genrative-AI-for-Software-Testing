@@ -229,6 +229,24 @@ def test_good_suggestion_cache_call_log(page, app_server, site):
     expect(page.locator("#result")).to_be_hidden()
 
 
+def test_inspection_survives_usage_navigation_and_reload(page, app_server, site):
+    app = app_server("good")
+    live_suggestion(page, app, site, goal="Verify that sign-in has an email field")
+    # A marker on the document detects accidental navigation while switching tabs.
+    page.evaluate("window.inspectionDocumentMarker = true")
+    page.locator('.workspace-nav a[href="#usage-panel"]').click()
+    expect(page.locator("#usage-body")).to_contain_text("fake-groq-model")
+    page.go_back()
+    expect(page.locator("#result")).to_be_visible()
+    assert page.evaluate("window.inspectionDocumentMarker")
+
+    page.reload()
+    expect(page.locator("#snapshot-kind")).to_have_text("Live")
+    expect(page.locator('#elements input[value="el-2"]')).to_be_checked()
+    expect(page.locator("#goal")).to_have_value("Verify that sign-in has an email field")
+    expect(page.locator("#provider-badge")).to_have_text("groq · fake-groq-model")
+
+
 def test_clarification_and_refine(page, app_server, site):
     live_suggestion(page, app_server("clarify"), site)
     form = page.locator("#clarification-form")

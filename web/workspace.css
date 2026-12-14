@@ -87,6 +87,7 @@ main { padding-block: 2.5rem 4rem; }
 .element-kind { justify-self: start; border: 1px solid var(--edge); background: var(--raised); border-radius: .35rem; padding: .1rem .35rem; }
 .clear-elements { margin-top: .75rem; }
 .usage-table { overflow-wrap: anywhere; }
+#elements-heading { scroll-margin-top: 110px; }
 
 @media (max-width: 760px) {
   .shell { width: calc(100% - 2rem); }
@@ -202,6 +203,7 @@ main { padding-block: 2.5rem 4rem; }
 }
 
 @media (max-width: 1190px) {
+  #elements-heading { scroll-margin-top: 150px; }
   .workspace-header-layout {
     grid-template-columns: minmax(0, 1fr);
     padding-block: 14px;
