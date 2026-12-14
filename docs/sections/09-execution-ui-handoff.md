@@ -14,3 +14,11 @@ Start with `python start.py` in the activated environment. Have the reviewed cod
 After G4, confirm the repaired version number in Execution. Use **Load code and refresh runs** if working across tabs. A repair that fails validation remains a draft. Rerun from the prior result with fresh approval for the newest approved version. Historical evidence stays tied to the original code.
 
 After a network interruption refresh history before submitting again. Never infer success from an absent response. The server records the consent key and code version before it starts the worker. Interrupted runs expire after the configured timeout plus a cleanup allowance.
+
+## Clean-clone verification
+
+Tested on Linux with Python 3.12.14 and a virtual X display. A fresh clone of the Slice C branch used a new virtual environment and empty Playwright browser directory. The README installation commands completed, `python -m pip check` reported no broken requirements, and `python start.py` served both the dashboard and API docs.
+
+The live inspector found 16 elements on the local assistant page. A seeded draft with a deliberately incorrect title assertion went through the G2 API. In the live UI, two separately approved executions failed as expected. Both rendered the original failure and a PNG with nonzero width. Feedback and the failure summary reached the revision form. No external model was called.
+
+The browser-enabled suite passed 221 tests. The G4 integration test uses a simulated rescan and captures the exact worker inputs before and after repair. The separate Chromium integration test uses a real local page and checks mixed outcomes, cross-origin blocking and PNG retrieval. Revision checks use simulated model responses. These checks do not replace the live instructor-site demo.
