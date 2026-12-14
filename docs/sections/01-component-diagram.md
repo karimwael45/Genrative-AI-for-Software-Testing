@@ -64,16 +64,16 @@ flowchart LR
 
 ## Components
 
-| Component | Files | Owner | Responsibility |
-|---|---|---|---|
-| Web UI | `web/index.html`, `web/app.js`, `web/style.css` | P2 | URL input, findings table linked to the source URL, element selection, goal box, model response with usage. |
-| FastAPI backend | `app/app.py` | P4 | The only entry point. Orchestrates runner, storage and model; maps errors to HTTP codes (400, 404, 501, 503, 504). |
-| Contract checks | `app/schemas.py` | P4 | Pydantic models for every request and stored record (see `contracts/api.md`). Runner output is validated before it is saved. |
-| Runner client | `app/runner_client.py` | P4 | Allowlist check, spawns the runner as a separate process with a timeout, restricted working folder and minimal environment. |
-| Storage | `app/storage.py` | P4 | SQLite: inspections, model-call logs, artifact versions. See [storage design](04-storage-design.md). |
-| Runner | `runner/runner_main.py`, `runner/inspector.py`, `runner/locators.py` | P1 | Separate process. Reads one JSON request on stdin, opens headed Chromium, returns elements and ranked locators with match counts on stdout. |
-| Model module | `model/model.py`, `model/validation.py`, `model/providers.py` | P3 | Builds the grounded prompt, calls the provider, checks output grounding, records tokens and time. |
-| LLM provider | external / local | P3 | Groq `openai/gpt-oss-20b` by default; Gemini or local Ollama as alternatives. |
+| Component       | Files                                                                      | Owner | Responsibility                                                                                                                              |
+| --------------- | -------------------------------------------------------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Web UI          | `web/index.html`, `web/app.js`, `web/style.css`                      | P2    | URL input, findings table linked to the source URL, element selection, goal box, model response with usage.                                 |
+| FastAPI backend | `app/app.py`                                                             | P4    | The only entry point. Orchestrates runner, storage and model; maps errors to HTTP codes (400, 404, 501, 503, 504).                          |
+| Contract checks | `app/schemas.py`                                                         | P4    | Pydantic models for every request and stored record (see `contracts/api.md`). Runner output is validated before it is saved.              |
+| Runner client   | `app/runner_client.py`                                                   | P4    | Allowlist check, spawns the runner as a separate process with a timeout, restricted working folder and minimal environment.                 |
+| Storage         | `app/storage.py`                                                         | P4    | SQLite: inspections, model-call logs, artifact versions. See [storage design](04-storage-design.md).                                         |
+| Runner          | `runner/runner_main.py`, `runner/inspector.py`, `runner/locators.py` | P1    | Separate process. Reads one JSON request on stdin, opens headed Chromium, returns elements and ranked locators with match counts on stdout. |
+| Model module    | `model/model.py`, `model/validation.py`, `model/providers.py`        | P3    | Builds the grounded prompt, calls the provider, checks output grounding, records tokens and time.                                           |
+| LLM provider    | external / local                                                           | P3    | Groq `openai/gpt-oss-20b` by default; Gemini or local Ollama as alternatives.                                                             |
 
 ## Boundaries
 
