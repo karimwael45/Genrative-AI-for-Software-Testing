@@ -162,6 +162,7 @@ function renderElement(item, index) {
   const entry = element("li");
   const row = element("div", null, "element-row");
   row.dataset.elementId = item.id;
+  row.dataset.kind = item.tag || ({ textbox: "input", checkbox: "input", radio: "input", spinbutton: "input", combobox: "select" }[item.role]) || item.role;
   const choice = element("label", null, "element-choice");
   const checkbox = element("input");
   checkbox.type = "checkbox";
@@ -182,7 +183,10 @@ function renderElement(item, index) {
     evidence.hidden = !evidence.hidden;
     toggle.setAttribute("aria-expanded", String(!evidence.hidden));
   });
-  row.append(choice, toggle);
+  const locator = item.candidateLocators.find(candidate => candidate.unique) || item.candidateLocators[0];
+  const locatorLabel = element("span", locator?.strategy || "—", "element-locator");
+  const kind = element("span", row.dataset.kind, "element-kind");
+  row.append(choice, kind, locatorLabel, toggle);
   entry.append(row, evidence);
   return entry;
 }

@@ -186,6 +186,7 @@
       if (code.version !== detail.version) throw new Error("This run belongs to an older code version. Review the latest code before revising.");
       show(code);
       $("revise-failure").value = detail.failure;
+      document.dispatchEvent(new Event("code:show-revision"));
       $("revise-feedback").focus();
       $("revise-feedback").scrollIntoView({ block: "center" });
       setStatus("Failure details copied. Add your feedback, then request a revision.", "success");

@@ -68,6 +68,7 @@ def type_into(page, selector, text):
 
 
 def generate(page, plan_id):
+    page.locator('.workspace-nav a[href="#code-panel"]').click()
     type_into(page, "#code-plan-id", plan_id)
     page.click("#code-form button[type='submit']")
     status = page.locator("#code-status-line")
@@ -141,6 +142,7 @@ def test_generate_review_approve_and_revise(page, app_server, site):
     expect(page.locator("#code-history")).to_contain_text("version")
 
     # 6. The usage panel separates model time from browser time.
+    page.locator('.workspace-nav a[href="#usage-panel"]').click()
     usage = page.locator("#usage-body")
     expect(usage).to_contain_text("Kind: codegen")
     expect(usage).to_contain_text("Kind: revise")

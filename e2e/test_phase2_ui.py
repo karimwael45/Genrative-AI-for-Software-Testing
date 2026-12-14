@@ -69,6 +69,7 @@ def type_into(page, selector, text):
 
 
 def ui_rescan(page, inspection_id, code_id=""):
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     type_into(page, "#rescan-inspection-id", inspection_id)
     type_into(page, "#rescan-code-id", code_id)
     page.click("#rescan-button")
@@ -101,7 +102,7 @@ def test_contract_fixtures_match_schemas():
 # ---------------------------------------------------------------- block 6: mock demo
 
 def test_mock_mode_full_walkthrough(page, app_server):
-    page.goto(app_server().base + "/?mock=1")
+    page.goto(app_server().base + "/?mock=1#maintenance-panel")
     expect(page.locator("#maintenance-mock")).to_be_visible()
     expect(page.locator("#rescan-inspection-id")).to_have_value("sample")
     expect(page.locator("#rescan-code-id")).to_have_value("code-sample")
@@ -138,6 +139,7 @@ def test_mock_mode_full_walkthrough(page, app_server):
 def test_prefill_and_diff_without_code(page, app_server, site):
     app = app_server()
     old_id = ui_inspect(page, app, site, "v1")
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     page.click("#rescan-inspection-id")  # focusing the panel copies the live inspection ID
     expect(page.locator("#rescan-inspection-id")).to_have_value(old_id)
     site.show("v2a")
@@ -155,6 +157,7 @@ def test_prefill_and_diff_without_code(page, app_server, site):
 def test_manual_inspection_id_is_not_overwritten(page, app_server, site):
     app = app_server()
     live_id = ui_inspect(page, app, site, "v1")
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     type_into(page, "#rescan-inspection-id", "typed-by-tester")
     page.click("#rescan-code-id")
     expect(page.locator("#rescan-inspection-id")).to_have_value("typed-by-tester")
@@ -165,6 +168,7 @@ def test_click_then_type_replaces_prefilled_id(page, app_server, site):
     so typing or pasting replaces it instead of landing inside it."""
     app = app_server()
     live_id = ui_inspect(page, app, site, "v1")
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     field = page.locator("#rescan-inspection-id")
     field.click()
     expect(field).to_have_value(live_id)
@@ -178,6 +182,7 @@ def test_click_then_type_replaces_prefilled_id(page, app_server, site):
 
 def test_click_then_paste_replaces_prefilled_id(page, app_server, site):
     live_id = ui_inspect(page, app_server(), site, "v1")
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     page.click("#rescan-inspection-id")
     page.keyboard.insert_text("pasted-id")  # what a paste does
     expect(page.locator("#rescan-inspection-id")).to_have_value("pasted-id")
@@ -187,12 +192,15 @@ def test_click_then_paste_replaces_prefilled_id(page, app_server, site):
 def test_auto_filled_id_follows_a_new_inspection(page, app_server, site):
     app = app_server()
     first = ui_inspect(page, app, site, "v1")
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     page.click("#rescan-inspection-id")
     expect(page.locator("#rescan-inspection-id")).to_have_value(first)
+    page.locator('.workspace-nav a[href="#inspection-panel"]').click()
     page.click("#reinspect-button")
     expect(page.locator("#inspection-status")).to_have_text("Re-inspection complete.")
     second = page.evaluate("liveInspectionId")
     assert second != first
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     page.click("#rescan-inspection-id")
     expect(page.locator("#rescan-inspection-id")).to_have_value(second)
 
@@ -313,6 +321,7 @@ def test_unchanged_page(page, app_server, site):
 def test_maintenance_errors_in_the_ui(page, app_server, site):
     app = app_server()
     old_id = ui_inspect(page, app, site, "v1")
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     type_into(page, "#rescan-inspection-id", "")
     page.click("#rescan-button")  # required field: browser blocks the request
     expect(page.locator("#maintenance-status")).to_have_text("")

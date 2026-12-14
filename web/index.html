@@ -9,6 +9,8 @@
   <link rel="stylesheet" href="/web/maintenance.css">
   <link rel="stylesheet" href="/web/code.css">
   <link rel="stylesheet" href="/web/design.css">
+  <link rel="stylesheet" href="/web/workspace.css">
+  <script src="/web/workspace.js" defer></script>
   <script src="/web/app.js" defer></script>
   <script src="/web/versions.js" defer></script>
   <script src="/web/design.js" defer></script>
@@ -17,37 +19,62 @@
   <script src="/web/execution.js" defer></script>
 </head>
 <body>
+<header class="workspace-header">
+  <div class="workspace-header-layout">
+    <a class="workspace-brand" href="#inspection-panel" aria-label="Web Testing Assistant, Inspection">
+      <span class="workspace-mark" aria-hidden="true">W<span>.</span></span>
+      <span class="workspace-brand-copy"><strong>Web Testing</strong><small>Assistant</small></span>
+    </a>
+    <nav class="workspace-nav" aria-label="Workflow">
+      <div class="workspace-nav-track">
+        <span class="workspace-nav-pill" aria-hidden="true"></span>
+        <a href="#inspection-panel" aria-current="page">Inspection</a>
+        <a href="#design-panel">Test plan</a>
+        <a href="#code-panel">Test code</a>
+        <a href="#execution-panel">Execution</a>
+        <a href="#maintenance-panel">Maintenance</a>
+        <a href="#usage-panel">Usage &amp; timing</a>
+      </div>
+    </nav>
+  </div>
+</header>
   <main class="shell">
+    <div id="inspection-panel" data-workspace-panel>
     <div class="page-heading">
-      <h1>Inspection workspace</h1>
-      <p>Inspect a demo page and use its elements to ask for a testing suggestion.</p>
+      <h1>Understand the page.</h1>
+      <p>Inspect a website, review its elements, and decide what to test.</p>
     </div>
 
     <section class="panel inspection-panel" aria-labelledby="inspect-heading">
-      <h2 id="inspect-heading">Inspect a page</h2>
+      <h2 id="inspect-heading">Target website</h2>
       <form id="inspect">
         <label class="field-label" for="url">Approved demo URL</label>
-        <input id="url" type="url" spellcheck="false" autocomplete="url" required
-               placeholder="http://localhost:8000/login">
-        <fieldset id="inspection-scope" class="inspection-scope">
-          <legend>Inspection scope</legend>
-          <fieldset id="scope-types" aria-describedby="type-hint">
-            <legend class="field-label">Element types</legend>
-            <div class="type-options">
-              <label><input type="checkbox" value="button"> Button</label>
-              <label><input type="checkbox" value="link"> Link</label>
-              <label><input type="checkbox" value="input"> Input</label>
-              <label><input type="checkbox" value="textarea"> Textarea</label>
-              <label><input type="checkbox" value="select"> Select</label>
-              <label><input type="checkbox" value="form"> Form</label>
-            </div>
-            <p id="type-hint" class="hint">Leave all unchecked to include every type.</p>
-          </fieldset>
-          <label class="field-label" for="scope-selector">CSS selector (optional)</label>
-          <input id="scope-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#login-form">
-        </fieldset>
-        <div class="inspect-controls">
+        <div class="target-row">
+          <input id="url" type="url" spellcheck="false" autocomplete="url" required
+                 placeholder="http://localhost:8000/login">
           <button id="inspect-button" class="button primary" type="submit">Inspect page</button>
+        </div>
+        <details class="scope-disclosure">
+          <summary>Inspection scope</summary>
+          <fieldset id="inspection-scope" class="inspection-scope">
+            <legend class="visually-hidden">Inspection scope</legend>
+            <fieldset id="scope-types" aria-describedby="type-hint">
+              <legend class="field-label">Element types</legend>
+              <div class="type-options">
+                <label><input type="checkbox" value="button"> Button</label>
+                <label><input type="checkbox" value="link"> Link</label>
+                <label><input type="checkbox" value="input"> Input</label>
+                <label><input type="checkbox" value="textarea"> Textarea</label>
+                <label><input type="checkbox" value="select"> Select</label>
+                <label><input type="checkbox" value="form"> Form</label>
+              </div>
+              <p id="type-hint" class="hint">Leave all unchecked to include every type.</p>
+            </fieldset>
+            <label class="field-label" for="scope-selector">CSS selector (optional)</label>
+            <input id="scope-selector" type="text" spellcheck="false" autocomplete="off" placeholder="#login-form">
+          </fieldset>
+        </details>
+        <div class="inspect-controls">
           <button id="reinspect-button" class="button secondary" type="submit" disabled>Re-inspect</button>
           <button id="sample" class="button secondary" type="button">Load sample</button>
         </div>
@@ -73,6 +100,17 @@
     <div class="workspace">
       <section class="panel elements-panel" aria-labelledby="elements-heading">
         <h2 id="elements-heading">Inspected elements</h2>
+        <div id="element-filters" class="element-toolbar" hidden>
+          <div class="element-segments" role="group" aria-label="Element filters">
+            <button type="button" data-element-filter="all" aria-pressed="true">All</button>
+            <button type="button" data-element-filter="input" aria-pressed="false">Inputs</button>
+            <button type="button" data-element-filter="button" aria-pressed="false">Buttons</button>
+            <button type="button" data-element-filter="link" aria-pressed="false">Links</button>
+          </div>
+          <label class="visually-hidden" for="element-search">Find an element</label>
+          <input id="element-search" type="text" placeholder="Find an element">
+        </div>
+        <p id="element-filter-empty" class="hint" role="status" hidden>No elements match this filter.</p>
         <div id="snapshot" class="snapshot" hidden>
           <span id="snapshot-kind" class="source-tag"></span>
           <span id="source" class="source-url"></span>
@@ -86,6 +124,7 @@
           <legend class="visually-hidden">Select inspected elements</legend>
           <ul id="elements" class="element-list"></ul>
         </fieldset>
+        <button type="button" class="button secondary clear-elements" id="clear-elements" hidden>Clear selection</button>
       </section>
 
       <section class="panel assistant-panel" aria-labelledby="assist-heading">
@@ -178,7 +217,13 @@
       </section>
     </div>
 
-    <section id="design-panel" class="panel design-panel" aria-labelledby="design-heading">
+    <div class="workspace-next">
+      <h2>Turn observations into a test plan.</h2>
+      <a class="button secondary flow-action" href="#design-panel">Open test plan <span aria-hidden="true">→</span></a>
+    </div>
+    </div>
+
+    <section id="design-panel" data-workspace-panel class="panel design-panel" aria-labelledby="design-heading">
       <h2 id="design-heading">Test plan</h2>
       <form id="plan-create">
         <fieldset class="plan-fields">
@@ -222,7 +267,7 @@
         <div id="plan-history"></div>
       </div>
     </section>
-    <section id="code-panel" class="panel code-panel" aria-labelledby="code-heading">
+    <section id="code-panel" data-workspace-panel class="panel code-panel" aria-labelledby="code-heading">
       <h2 id="code-heading">Test code: generate, review and approve</h2>
       <p class="hint">Code is generated only from an approved test plan. Review it and the validation report; nothing runs until you approve execution separately.</p>
       <form id="code-form">
@@ -258,7 +303,7 @@
       </div>
     </section>
 
-    <section id="execution-panel" class="panel execution-panel" aria-labelledby="execution-heading">
+    <section id="execution-panel" data-workspace-panel class="panel execution-panel" aria-labelledby="execution-heading">
       <h2 id="execution-heading">Run tests and review results</h2>
       <p class="hint">Each run needs your approval. Results stay attached to the code version that ran.</p>
       <form id="execution-load">
@@ -282,7 +327,7 @@
       </div>
     </section>
 
-    <section id="maintenance-panel" class="panel maintenance-panel" aria-labelledby="maintenance-heading">
+    <section id="maintenance-panel" data-workspace-panel class="panel maintenance-panel" aria-labelledby="maintenance-heading">
       <h2 id="maintenance-heading">Maintenance: rescan and repair</h2>
       <p class="hint">Rescan the page after it changed. Nothing in the test code changes until you approve a repair.</p>
       <p id="maintenance-mock" class="notice mock-notice" hidden>MOCK data from sample-diff.json, not a real rescan</p>
@@ -298,7 +343,7 @@
       <div id="repair-history"></div>
     </section>
 
-    <section id="usage-panel" class="panel usage-panel" aria-labelledby="usage-heading">
+    <section id="usage-panel" data-workspace-panel class="panel usage-panel" aria-labelledby="usage-heading">
       <h2 id="usage-heading">Model usage and timing</h2>
       <p class="hint">Model response time is shown on its own, never mixed with browser or test time. Reused (cached) results are listed but left out of every average.</p>
       <form id="usage-form">
