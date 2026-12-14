@@ -1,8 +1,12 @@
 # Shared API contracts
 
-## Execution UI handoff (pending backend implementation)
+## Execution (Phase 2, Slice C)
 
-The following additive contract is defined in `app/schemas.py`; **these routes are not implemented yet**. P2's UI consumes it, P4 owns routes/persistence/G3, and P1 owns isolated execution/evidence. A 404/501 must show execution unavailable, never fabricated results.
+Shared files changed for this slice include this contract, app/schemas.py (feedback and strict consent), app/storage.py (runs and PNG evidence), and web/index.html (approval and review controls).
+
+- POST /api/runs/{runId}/feedback accepts {feedback} (1–1000 nonblank characters) for a finished run and returns the updated TestRun with optional feedback. This never calls the model. Send the failure summary as runResult with feedback to the existing code revision route. Execution-linked revisions must preserve existing assertions.
+- POST /api/runs/{runId}/rerun accepts the same RunRequest as creation and returns a new TestRun (202). The parent must be finished and match codeId. Review and submit the latest approved version, including G4 repairs. A newer draft blocks execution until approved. A stale version returns 409, never silent substitution.
+- Send a fresh Idempotency-Key (1–64 letters, digits, underscores or hyphens) per consent. Reuse or concurrent execution for the same code returns 409. Without a key, each parent/version pair (including initial creation) can be submitted once. History is newest first. PNGs are stored by run and artifact ID in SQLite.
 
 - `GET /api/runs?codeId=...` returns RunList `{runs: TestRun[]}` for that code. Empty runs means supported but no history.
 - `POST /api/runs` accepts RunRequest `{codeId, codeVersion, approved: true}` and returns a TestRun (200/201/202). This is an explicit one-run G3 approval; reruns need another approval. Backend must atomically verify the exact version is latest, G2-approved, and valid, recheck origin/locators, and reject stale/unapproved/invalid code with 409. UI checks never replace backend enforcement. Do not execute on GET or restore.

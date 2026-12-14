@@ -270,11 +270,22 @@ class VersionRestore(BaseModel):
     baseVersion: VersionNumber | None = None
 
 
-# Execution UI handoff. Routes and runner implementation remain pending (P1/P4).
+# Phase 2 execution and review (G3).
+class RunFeedback(BaseModel):
+    feedback: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
+
+
 class RunRequest(BaseModel):
     codeId: PlanId
     codeVersion: VersionNumber
     approved: Literal[True]
+
+    @field_validator("approved", mode="before")
+    @classmethod
+    def explicit_consent(cls, value):
+        if value is not True:
+            raise ValueError("Explicit approval required")
+        return value
 
 
 class RunTestResult(BaseModel):
@@ -291,6 +302,7 @@ class RunArtifact(BaseModel):
 
 
 class TestRun(BaseModel):
+    feedback: str | None = None
     runId: PlanId
     codeId: PlanId
     codeVersion: VersionNumber
