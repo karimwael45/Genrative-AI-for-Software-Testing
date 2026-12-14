@@ -14,6 +14,7 @@
   <script src="/web/design.js" defer></script>
   <script src="/web/maintenance.js" defer></script>
   <script src="/web/code.js" defer></script>
+  <script src="/web/execution.js" defer></script>
 </head>
 <body>
   <main class="shell">
@@ -254,6 +255,30 @@
           <textarea id="revise-failure" rows="3"></textarea>
           <button id="revise-code" class="button secondary" type="button">Ask for a revision</button>
         </div>
+      </div>
+    </section>
+
+    <section id="execution-panel" class="panel execution-panel" aria-labelledby="execution-heading">
+      <h2 id="execution-heading">Run tests and review results</h2>
+      <p class="hint">Each run needs your approval. Results stay attached to the code version that ran.</p>
+      <form id="execution-load">
+        <label class="field-label" for="execution-code-id">Saved code ID</label>
+        <input id="execution-code-id" type="text" required autocomplete="off" spellcheck="false" pattern="[A-Za-z0-9_\-]{1,64}">
+        <button id="execution-refresh" class="button secondary" type="submit">Load code and refresh runs</button>
+      </form>
+      <p id="execution-code" class="hint">Generate or load code to prepare a run.</p>
+      <p id="execution-status" class="status" role="status" aria-atomic="true"></p>
+      <div class="execution-approval">
+        <label><input id="execution-consent" type="checkbox" disabled> I approve executing this exact code version once (G3).</label>
+        <button id="execution-run" class="button primary" type="button" disabled>Approve and run</button>
+      </div>
+      <div id="execution-results" class="code-results" hidden>
+        <label class="field-label" for="execution-history">Run history</label>
+        <select id="execution-history"></select>
+        <div id="execution-summary" role="status" aria-live="polite"></div>
+        <div id="execution-tests"></div>
+        <div id="execution-artifacts"></div>
+        <button id="execution-feedback" class="button secondary" type="button" disabled>Use failure details for revision</button>
       </div>
     </section>
 

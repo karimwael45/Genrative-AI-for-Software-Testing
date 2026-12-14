@@ -40,6 +40,10 @@ Inspections and model calls are stored in `data/assistant.sqlite3` (git-ignored)
 
 ### Phase 2 test plans and versions
 
+The execution UI is implemented: [tester flow and backend handoff](docs/sections/09-execution-ui-handoff.md).
+It provides G3 controls, progress, history, results, evidence links and revision feedback.
+Actual execution remains unavailable until the execution backend is connected.
+
 1. Inspect an allowed page and select the elements the test should use.
 2. Under **Test plan**, enter the actions and expected behavior and click **Draft test plan**. Review the steps and their element IDs. Answer open questions or resolve them in your own edits.
 3. Save your edits, then click **Approve plan (G1)**. The approved plan ID fills in the code-generation form.

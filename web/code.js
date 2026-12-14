@@ -18,6 +18,9 @@
     $("save-code").disabled = busy || readOnly;
     $("revise-code").disabled = busy || readOnly || dirty;
     $("approve-code").disabled = busy || readOnly || dirty || current.status === "approved";
+    document.dispatchEvent(new CustomEvent("code:state", {
+      detail: { code: current, latest, dirty: Boolean(dirty), busy },
+    }));
   }
 
   function node(tag, text, className) {
@@ -173,6 +176,21 @@
     return !current || $("code-source").value === current.source || window.confirm("Discard your unsaved code edits?");
   }
   $("code-source").addEventListener("input", syncButtons);
+
+  document.addEventListener("code:run-feedback", (event) => {
+    const detail = event.detail;
+    if (busy || !canReplaceCode()) return;
+    if ($("revise-failure").value && !window.confirm("Replace the current failure details with this run?")) return;
+    run("Loading the code version for revision…", async () => {
+      const code = await api("/api/code/" + encodeURIComponent(detail.codeId));
+      if (code.version !== detail.version) throw new Error("This run belongs to an older code version. Review the latest code before revising.");
+      show(code);
+      $("revise-failure").value = detail.failure;
+      $("revise-feedback").focus();
+      $("revise-feedback").scrollIntoView({ block: "center" });
+      setStatus("Failure details copied. Add your feedback, then request a revision.", "success");
+    });
+  });
 
   document.addEventListener("code:restore-request", (event) => {
     if (current?.codeId === event.detail.codeId && (busy || !canReplaceCode())) event.preventDefault();
