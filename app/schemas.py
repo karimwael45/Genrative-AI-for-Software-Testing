@@ -268,3 +268,40 @@ class VersionRestore(BaseModel):
     artifactId: PlanId
     version: VersionNumber
     baseVersion: VersionNumber | None = None
+
+
+# Execution UI handoff. Routes and runner implementation remain pending (P1/P4).
+class RunRequest(BaseModel):
+    codeId: PlanId
+    codeVersion: VersionNumber
+    approved: Literal[True]
+
+
+class RunTestResult(BaseModel):
+    testId: str
+    title: str
+    status: Literal["passed", "failed", "skipped", "error"]
+    durationMs: float | None = Field(default=None, ge=0)
+    error: str | None = None
+
+
+class RunArtifact(BaseModel):
+    artifactId: PlanId
+    name: str
+
+
+class TestRun(BaseModel):
+    runId: PlanId
+    codeId: PlanId
+    codeVersion: VersionNumber
+    status: Literal["queued", "running", "passed", "failed", "error", "cancelled"]
+    startedAt: str | None = None
+    finishedAt: str | None = None
+    durationMs: float | None = Field(default=None, ge=0)
+    tests: list[RunTestResult] = Field(default_factory=list)
+    artifacts: list[RunArtifact] = Field(default_factory=list)
+    error: str | None = None
+
+
+class RunList(BaseModel):
+    runs: list[TestRun] = Field(default_factory=list)

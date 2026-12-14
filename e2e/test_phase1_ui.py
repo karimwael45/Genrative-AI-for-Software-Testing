@@ -15,6 +15,8 @@ def open_app(page, app, query=""):
 
 def inspect(page, site, types=(), selector="", reinspect=False):
     page.fill("#url", site.url)
+    if page.locator(".scope-disclosure").get_attribute("open") is None:
+        page.locator(".scope-disclosure summary").click()
     for value in ("button", "link", "input", "textarea", "select", "form"):
         page.locator(f'#scope-types input[value="{value}"]').set_checked(value in types)
     page.fill("#scope-selector", selector)
@@ -45,6 +47,8 @@ def test_initial_state(page, app_server):
     expect(page.locator("#selection-count")).to_have_text("0 selected")
     expect(page.locator("#selection-hint")).to_have_text("Run a live inspection to enable suggestions.")
     expect(page.locator("#result")).to_be_hidden()
+    expect(page.locator("#maintenance-panel")).to_be_hidden()
+    page.locator('.workspace-nav a[href="#maintenance-panel"]').click()
     expect(page.locator("#maintenance-panel")).to_be_visible()
     expect(page.locator("#maintenance-mock")).to_be_hidden()
 

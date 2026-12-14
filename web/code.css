@@ -24,3 +24,12 @@
 .usage-tile { border: 1px solid var(--edge); border-radius: .75rem; background: var(--well); padding: .65rem .85rem; }
 .usage-tile .tile-label { color: var(--muted); font-size: .8rem; }
 .usage-tile .tile-value { font-size: 1.15rem; font-variant-numeric: tabular-nums; }
+
+.execution-panel { margin-top: 1.5rem; }
+.execution-panel form, .execution-approval { display: grid; gap: .75rem; max-width: 40rem; margin-top: 1rem; }
+.execution-approval label { display: flex; align-items: start; gap: .65rem; }
+.execution-approval input { flex: 0 0 auto; width: auto; margin-top: .25rem; }
+.execution-panel .button { justify-self: start; }
+.execution-error { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .85rem; margin: .5rem 0; }
+#execution-artifacts { display: grid; gap: .5rem; }
+#execution-history { max-width: 100%; min-height: 2.875rem; padding: .65rem .875rem; border: 1px solid var(--control-edge); border-radius: .75rem; background: var(--well); color: var(--text); font: inherit; }

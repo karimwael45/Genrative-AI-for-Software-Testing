@@ -1,5 +1,18 @@
 # Shared API contracts
 
+## Execution UI handoff (pending backend implementation)
+
+The following additive contract is defined in `app/schemas.py`; **these routes are not implemented yet**. P2's UI consumes it, P4 owns routes/persistence/G3, and P1 owns isolated execution/evidence. A 404/501 must show execution unavailable, never fabricated results.
+
+- `GET /api/runs?codeId=...` returns RunList `{runs: TestRun[]}` for that code. Empty runs means supported but no history.
+- `POST /api/runs` accepts RunRequest `{codeId, codeVersion, approved: true}` and returns a TestRun (200/201/202). This is an explicit one-run G3 approval; reruns need another approval. Backend must atomically verify the exact version is latest, G2-approved, and valid, recheck origin/locators, and reject stale/unapproved/invalid code with 409. UI checks never replace backend enforcement. Do not execute on GET or restore.
+- `GET /api/runs/{runId}` returns TestRun for polling. Status: queued/running/passed/failed/error/cancelled. Only queued/running are nonterminal.
+- TestRun: runId, codeId, codeVersion, status, startedAt/finishedAt (nullable timestamps), durationMs (nullable, browser execution only), tests[], artifacts[], error (nullable). Each test: testId, title, status (passed/failed/skipped/error), durationMs, error. Each artifact: artifactId, name.
+- `GET /api/runs/{runId}/artifacts/{artifactId}` serves an authorized stored artifact; resolve IDs inside the run's artifact directory, never accept arbitrary filesystem paths. UI builds same-origin links from IDs.
+- Backend failures use `{error: "..."}` and non-2xx status. Request replay/duplicate execution prevention belongs to the backend. A network failure after POST has an uncertain outcome: the UI must ask the tester to refresh history rather than automatically retry POST.
+
+The UI keeps historical outcomes tied to their original code version, resets approval when code changes, and copies failures into revision feedback only on an explicit click. No demo/mock execution response is shipped with the product UI.
+
 GET / serves the UI. GET /web/sample-inspection.json serves a synthetic fixture.
 POST /api/inspect accepts {"url":"http://localhost:8000/login"} and an optional "scope": {"selector": "#login-form" or null, "types": ["button","input"]} to refine the inspection; returns an inspection matching sample-inspection.json with a stored UUID and an inspectedAt UTC timestamp set by the backend when it is saved. The scope is forwarded to the worker and stored with the inspection.
 GET /api/inspections/{inspectionId} returns a stored inspection without re-running the worker; unknown or malformed IDs return 404.
