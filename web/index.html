@@ -317,12 +317,25 @@
         <label><input id="execution-consent" type="checkbox" disabled> I approve executing this exact code version once (G3).</label>
         <button id="execution-run" class="button primary" type="button" disabled>Approve and run</button>
       </div>
+      <dialog id="execution-dialog" aria-labelledby="execution-confirm-title">
+        <h3 id="execution-confirm-title">Approve one browser run?</h3>
+        <p id="execution-target"></p>
+        <p>Tests may submit forms and change site data. Screenshots are stored locally.</p>
+        <details><summary>Review exact source</summary><pre id="execution-source"></pre></details>
+        <form method="dialog">
+          <button class="button secondary" value="cancel" autofocus>Cancel</button>
+          <button class="button primary" id="execution-confirm" value="run">Run once</button>
+        </form>
+      </dialog>
       <div id="execution-results" class="code-results" hidden>
         <label class="field-label" for="execution-history">Run history</label>
         <select id="execution-history"></select>
         <div id="execution-summary" role="status" aria-live="polite"></div>
         <div id="execution-tests"></div>
         <div id="execution-artifacts"></div>
+        <label class="field-label" for="execution-note">Feedback for this run</label>
+        <textarea id="execution-note" rows="3" maxlength="1000"></textarea>
+        <button id="execution-save" class="button secondary" type="button">Save feedback</button>
         <button id="execution-feedback" class="button secondary" type="button" disabled>Use failure details for revision</button>
       </div>
     </section>

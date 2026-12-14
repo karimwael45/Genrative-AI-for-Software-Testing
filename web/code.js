@@ -186,6 +186,7 @@
       if (code.version !== detail.version) throw new Error("This run belongs to an older code version. Review the latest code before revising.");
       show(code);
       $("revise-failure").value = detail.failure;
+      $("revise-feedback").value = detail.feedback || "";
       document.dispatchEvent(new Event("code:show-revision"));
       $("revise-feedback").focus();
       $("revise-feedback").scrollIntoView({ block: "center" });
@@ -195,6 +196,13 @@
 
   document.addEventListener("code:restore-request", (event) => {
     if (current?.codeId === event.detail.codeId && (busy || !canReplaceCode())) event.preventDefault();
+  });
+  document.addEventListener("code:repaired", e => {
+    if (current?.codeId !== e.detail || busy || !canReplaceCode()) return;
+    run("Loading repaired version…", async () => {
+      show(await api("/api/code/" + encodeURIComponent(e.detail)));
+      setStatus("Repaired version loaded. Review it before running.", "success");
+    });
   });
   document.addEventListener("code:restored", (event) => {
     if (current?.codeId !== event.detail.codeId) return;

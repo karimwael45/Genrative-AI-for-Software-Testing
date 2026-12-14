@@ -147,6 +147,15 @@ class CodeApiTests(unittest.TestCase):
         self.assertEqual(body["assertionChanges"][0]["added"], ["enabled el-2"])
         self.assertEqual(self.client.get("/api/code/code-plan-1", params={"version": 1}).json()["status"], "approved")
 
+    def test_run_revision_cannot_drop_a_failed_check(self):
+        self.create()
+        weaker = {"tests": {"TC-1": {"assertions": [{"kind": "visible", "elementId": "el-2"}]}}}
+        with self.model(weaker):
+            response = self.client.post("/api/code/code-plan-1/revise",
+                                        json={"feedback": "fix steps", "runResult": "Expected error text"})
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(self.client.get("/api/code/code-plan-1").json()["version"], 1)
+
     def test_revise_that_weakens_a_test_is_flagged(self):
         self.create()
         weaker = {"tests": {"TC-1": {"assertions": [{"kind": "visible", "elementId": "el-2"}]}}}

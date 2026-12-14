@@ -6,11 +6,13 @@ Maps the required demonstration sequence to who clicks what. Total time about 12
 
 1. Add the instructor's origin to `allowed_origins` in `config/settings.yaml`. Serve the original site and its modified version on that same origin, one at a time (the rescan reads the same URL).
 2. `GROQ_API_KEY` is set in `.env` and `model.provider` is `groq` (a mock answer is never accepted as evidence).
-3. Start the assistant: `python -m uvicorn app.app:app --host 127.0.0.1 --port 8000`. If the instructor's site needs port 8000, start the assistant on another port and open that one.
+3. Start the assistant: `python start.py`. If the instructor's site needs port 8000, start the assistant on another port and open that one.
 4. A visible desktop session is needed (headed Chromium). Open `http://127.0.0.1:8000`.
 5. Keep **Usage** and **Version history** visible; they are shared by all steps.
 
 ## Steps
+
+For steps 4–7 use the [execution and review walkthrough](09-execution-ui-handoff.md).
 
 | # | Step | Owner | What to click and say |
 |---|---|---|---|

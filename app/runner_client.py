@@ -150,3 +150,17 @@ def run_inspection(url: str, scope: dict | None = None) -> dict:
     if len(payload.get("elements", [])) > settings["max_elements"]:
         raise ValueError("Inspection exceeds the configured element limit")
     return payload
+
+
+def run_approved(source: str, settings: dict) -> dict:
+    """Run a single G3 snapshot in a fresh private directory."""
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=WORK_DIR) as folder:
+        env = runner_env()
+        env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+        request = {"source": source, "allowed_origins": settings["allowed_origins"]}
+        result = _run_worker(
+            [sys.executable, "-m", "runner.execute"], json.dumps(request),
+            cwd=Path(folder), env=env, timeout=settings["runner_timeout_seconds"],
+        )
+        return parse_runner_output(result)

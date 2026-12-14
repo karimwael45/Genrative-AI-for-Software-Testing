@@ -2,27 +2,27 @@
 
 A web assistant for guided inspection and test development. Testers inspect an approved page, review its elements and locators, and ask a model for grounded suggestions. In Phase 2 they can also design and approve test plans, review generated Playwright code, rescan changed pages, and compare or restore artifact versions.
 
-Python 3.10+, FastAPI, plain HTML/JavaScript, SQLite and Playwright (headed Chromium). Only free-tier or local models are used.
+Python 3.11+, FastAPI, plain HTML/JavaScript, SQLite and Playwright (headed Chromium). Only free-tier or local models are used.
 
 Design document: [`docs/design-document.md`](docs/design-document.md) (component diagram, data flow, approval gates, resource assumptions, path to later phases). Per-topic detail is in [`docs/sections/`](docs/sections/) and the editable diagrams in [`docs/diagrams/`](docs/diagrams/).
 
 ## Setup and run
 
-From this folder:
+Clone the repository and enter its root directory. Use Python 3.11 or later with a desktop session. On Linux or macOS use `source .venv/bin/activate` in place of the PowerShell activation line.
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 python -m playwright install chromium
-python -m uvicorn app.app:app --host 127.0.0.1 --port 8000
+python start.py
 ```
 
 1. Copy `.env.example` to `.env` and add a free API key for the model provider (see [Model setup](#model-setup)). `.env` is git-ignored and is read automatically by the model module. Without a key the assistant falls back to local Ollama and then to the offline mock (see [Fallback](#model-setup)).
 2. Open http://127.0.0.1:8000. API docs are at `/docs`.
 3. Enter the URL of an approved page. The default demo target is the assistant's own page at `http://localhost:8000/`, because `http://localhost:8000` is the origin listed under `allowed_origins` in `config/settings.yaml`. Any other origin is refused before a browser opens.
 
-To inspect a different website, add its origin to `allowed_origins`. If that site needs port 8000, start the assistant on another port (for example `--port 5000`) and open that port instead.
+To inspect a different website, add its origin to `allowed_origins`. If that site needs port 8000, start the assistant on another port (for example `python -m uvicorn app.app:app --host 127.0.0.1 --port 5000`) and open that port instead.
 
 A visible desktop session is required, because the inspector runs Chromium headed.
 
@@ -40,16 +40,18 @@ Inspections and model calls are stored in `data/assistant.sqlite3` (git-ignored)
 
 ### Phase 2 test plans and versions
 
-The execution UI is implemented: [tester flow and backend handoff](docs/sections/09-execution-ui-handoff.md).
-It provides G3 controls, progress, history, results, evidence links and revision feedback.
-Actual execution remains unavailable until the execution backend is connected.
-
 1. Inspect an allowed page and select the elements the test should use.
 2. Under **Test plan**, enter the actions and expected behavior and click **Draft test plan**. Review the steps and their element IDs. Answer open questions or resolve them in your own edits.
 3. Save your edits, then click **Approve plan (G1)**. The approved plan ID fills in the code-generation form.
 4. Open **Version history** in the plan, code, or maintenance panel. Compare two versions and restore an older one as a new draft.
 
 See the [test design and history walkthrough](docs/sections/08-test-design-and-versions.md).
+
+### Run and review tests
+
+After G2, open **Execution**, verify the code version, tick the approval box and confirm **Run once**. Review the results table and open screenshots. Save feedback on a failed run and click **Use failure details for revision**. Check the feedback and failure summary in Test code before requesting a revision. Review and approve the resulting draft, then give fresh G3 consent. See the [demo walkthrough](docs/sections/09-execution-ui-handoff.md).
+
+Run only trusted, reviewed test code against authorized sites. The worker has a fresh working directory, a minimal environment without model keys and a timeout. Playwright filters browser requests by origin. These controls do not provide OS isolation for arbitrary Python. Keep the server on loopback. Screenshots, failures and feedback can contain sensitive data and remain in the local SQLite database.
 
 ### Phase 2 maintenance after the page changes
 
@@ -76,6 +78,9 @@ See [assisted maintenance and G4](docs/sections/09-assisted-maintenance.md) and 
 | `GET/PUT /api/code/{id}` | Read a code version (`?version=N`); save a tester's edit as a new draft version. |
 | `POST /api/code/{id}/approve` | Gate G2: approve code that passes validation. |
 | `POST /api/code/{id}/revise` | `{feedback, runResult?}`: revise the tests; removed assertions are flagged. |
+| `POST /api/runs`, `POST /api/runs/{id}/rerun` | Confirm the latest approved version for one execution (G3). |
+| `GET /api/runs?codeId=…`, `GET /api/runs/{id}` | History and per-test outcomes. |
+| `POST /api/runs/{id}/feedback`, `GET /api/runs/{id}/artifacts/{artifactId}` | Save feedback or retrieve a screenshot. |
 | `POST /api/rescan` | `{inspectionId, codeId?}`: rescan the page, store a new inspection, return the diff and repair proposals. |
 | `GET /api/diff`, `GET /api/repairs`, `GET /api/repairs/{id}` | Compare two inspections; list and read repairs. |
 | `POST /api/repairs/{id}/answer`, `/approve`, `/reject` | Answer a clarification; approve (gate G4) or reject one repair. |
@@ -109,9 +114,8 @@ Request and response details: [`contracts/api.md`](contracts/api.md). Canonical 
 - Web UI shows scope controls, structured replies, usage and timing, and a per-inspection call log.
 
 **Not done yet**
-- The runner does not block sub-requests or in-page navigation while a page loads; only the initial and final URLs are checked. It is a separate process, not an OS sandbox.
+- The inspection worker does not block sub-requests or in-page navigation while a page loads; only the initial and final URLs are checked. It is a separate process, not an OS sandbox.
 - Evidence: `evidence/model_usage_log.json` holds real Groq (`openai/gpt-oss-20b`) calls. The demo video and screenshots are still to be added, and local Ollama and fallback runs still need to be recorded.
-- Phase 2 execution and review (G3).
 
 ## Model setup
 
@@ -137,12 +141,12 @@ Setup:
 Automation Exercise live verification and known limits: [verification report](docs/automationexercise-verification.md).
 Run `python -m scripts.verify_automationexercise` explicitly to inspect the practice site,
 create reviewed test artifacts, and run eight Home-first browser checks. This is a
-separate verification harness; the integrated G3 execution feature is still unfinished.
+separate verification harness.
 
 ```powershell
-python -m unittest discover -s tests
+python -m pytest tests -q
 ```
 
-`python -m pytest -q` also works. To run only the runner directly: `python -m runner.runner_main` with one JSON request `{"url": ..., "scope": ...}` on stdin.
+For real Chromium tests set `RUN_BROWSER_TESTS=1` in your environment before running pytest. To run only the runner directly: `python -m runner.runner_main` with one JSON request `{"url": ..., "scope": ...}` on stdin.
 
 Evidence files live in `evidence/`: a real structured inspection (`inspection_output.json`), the model usage and timing log (`model_usage_log.json`, one record per call with the goal, selected IDs, provider, model, tokens, response time and fallback flag), screenshots in `evidence/screenshots/`, and a short demo (`demo.mp4` or a link). The inspection and the usage log should come from the same page version. Check that evidence contains no credentials before submitting.

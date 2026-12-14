@@ -184,6 +184,9 @@
 
   async function act(repair, action, payload) {
     const updated = await request("/api/repairs/" + repair.repairId + "/" + action, payload || {});
+    if (updated.status === "applied") {
+      document.dispatchEvent(new CustomEvent("code:repaired", { detail: updated.codeId }));
+    }
     repairs = repairs.map((r) => (r.repairId === updated.repairId ? updated : r));
     render();
   }
