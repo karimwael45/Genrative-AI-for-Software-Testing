@@ -18,6 +18,62 @@ const logTime = new Intl.DateTimeFormat(undefined, { dateStyle: "short", timeSty
 let liveInspectionId = null;
 let pending = null;
 let suggestionRequest = null;
+let inspectionSnapshot = null;
+let suggestionSnapshot = null;
+const inspectionSessionKey = "web-testing.inspection.v1";
+
+function saveInspectionSession() {
+  try {
+    sessionStorage.setItem(inspectionSessionKey, JSON.stringify({
+      inspectionSnapshot, suggestionSnapshot,
+      url: urlField.value, goal: goalField.value, answer: answerField.value,
+      selection: selectedIds(),
+      scope: {
+        selector: scopeSelector.value,
+        types: Array.from(scopeTypes.querySelectorAll("input:checked"), input => input.value),
+        expanded: byId("inspection-scope").closest("details").open,
+      },
+    }));
+  } catch {
+    // The current document remains usable when browser storage is unavailable.
+  }
+}
+
+function restoreInspectionSession() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(inspectionSessionKey));
+    if (!saved) return;
+    urlField.value = saved.url;
+    goalField.value = saved.goal;
+    scopeSelector.value = saved.scope.selector;
+    for (const input of scopeTypes.querySelectorAll("input")) {
+      input.checked = saved.scope.types.includes(input.value);
+    }
+    byId("inspection-scope").closest("details").open = saved.scope.expanded;
+    if (!saved.inspectionSnapshot) return;
+    const { data, sample } = saved.inspectionSnapshot;
+    showInspection(data, sample);
+    for (const input of elements.querySelectorAll("input")) {
+      input.checked = saved.selection.includes(input.value);
+    }
+    if (saved.suggestionSnapshot?.request.inspectionId === liveInspectionId) {
+      showSuggestion(saved.suggestionSnapshot.data, saved.suggestionSnapshot.request);
+      answerField.value = saved.answer;
+    }
+    showStatus("inspection-status", sample ? "Sample inspection loaded." : "Inspection restored.", "success");
+  } catch {
+    // Ignore session data from an incompatible build.
+  }
+}
+
+function readableLabel(item) {
+  const label = (item.label || "").replace(/\p{Co}/gu, "").replace(/\s+/g, " ").trim();
+  const isTagFallback = item.labelSource === "tag" && label === item.tag;
+  if (label && !isTagFallback && !(item.role === "link" && label === "a")) return label;
+  const href = item.attributes?.href;
+  if (item.role === "link" && href === "/") return "Home link";
+  return "Unlabeled " + item.role;
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -158,11 +214,13 @@ function renderEvidence(item) {
 }
 
 function renderElement(item, index) {
-  const name = item.label || "Unlabeled " + item.role;
+  const name = readableLabel(item);
   const entry = element("li");
   const row = element("div", null, "element-row");
   row.dataset.elementId = item.id;
-  row.dataset.kind = item.tag || ({ textbox: "input", checkbox: "input", radio: "input", spinbutton: "input", combobox: "select" }[item.role]) || item.role;
+  row.dataset.kind = item.role === "link" ? "link"
+    : item.role === "button" ? "button"
+    : item.tag || ({ textbox: "input", checkbox: "input", radio: "input", spinbutton: "input", combobox: "select" }[item.role]) || item.role;
   const choice = element("label", null, "element-choice");
   const checkbox = element("input");
   checkbox.type = "checkbox";
@@ -199,6 +257,7 @@ function highlightCitedRows(ids) {
 
 function clearSuggestion() {
   suggestionRequest = null;
+  suggestionSnapshot = null;
   byId("result").hidden = true;
   clarificationForm.hidden = true;
   answerField.value = "";
@@ -216,6 +275,7 @@ function showInspection(data, sample) {
   const locatorCount = data.elements.reduce((total, item) => total + item.candidateLocators.length, 0);
 
   liveInspectionId = sample ? null : data.inspectionId;
+  inspectionSnapshot = { data, sample };
   elements.replaceChildren(...rows);
   byId("snapshot").hidden = false;
   byId("snapshot-kind").textContent = sample ? "Sample" : "Live";
@@ -242,6 +302,12 @@ function loadInspection(task, payload) {
       : await readJson("/api/inspect", payload);
     showInspection(data, sample);
     showStatus("inspection-status", successMessage, "success");
+    saveInspectionSession();
+    if (!sample && !byId("inspection-panel").hidden) {
+      const heading = byId("elements-heading");
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
+    }
   });
 }
 
@@ -329,6 +395,7 @@ function showSuggestion(data, request) {
   byId("token-estimate").hidden = !data.tokenCountsEstimated;
   byId("cached-reply").hidden = !data.cached;
   suggestionRequest = request;
+  suggestionSnapshot = { data, request };
   byId("result").hidden = false;
 }
 
@@ -371,6 +438,8 @@ function requestSuggestion(payload, refining = false) {
     refining ? "Refining suggestion…" : "Waiting for the model…",
     async () => {
       showSuggestion(await readJson("/api/assist", payload), payload);
+      saveInspectionSession();
+      document.dispatchEvent(new Event("model:usage"));
       showStatus("assistant-status", refining ? "Refined suggestion ready." : "Suggestion ready.", "success");
       if (refining) byId("result-heading").focus();
       if (callLog.open) loadCallLog();
@@ -380,7 +449,13 @@ function requestSuggestion(payload, refining = false) {
 
 sampleButton.addEventListener("click", () => loadInspection("sample"));
 
-urlField.addEventListener("input", () => urlField.setCustomValidity(""));
+urlField.addEventListener("input", () => {
+  urlField.setCustomValidity("");
+  saveInspectionSession();
+});
+scopeTypes.addEventListener("change", saveInspectionSession);
+scopeSelector.addEventListener("input", saveInspectionSession);
+byId("inspection-scope").closest("details").addEventListener("toggle", saveInspectionSession);
 byId("inspect").addEventListener("submit", (event) => {
   event.preventDefault();
   const url = urlField.value.trim();
@@ -400,6 +475,7 @@ byId("inspect").addEventListener("submit", (event) => {
 function updateSelection() {
   clearSuggestion();
   updateControls();
+  saveInspectionSession();
 }
 
 elements.addEventListener("change", updateSelection);
@@ -414,10 +490,14 @@ byId("assist").addEventListener("submit", (event) => {
     goal: goalField.value.trim(),
   };
   clearSuggestion();
+  saveInspectionSession();
   requestSuggestion(payload);
 });
 
-answerField.addEventListener("input", updateControls);
+answerField.addEventListener("input", () => {
+  updateControls();
+  saveInspectionSession();
+});
 clarificationForm.addEventListener("submit", (event) => {
   event.preventDefault();
   if (refineButton.disabled) return;
@@ -428,4 +508,5 @@ callLog.addEventListener("toggle", () => {
   if (callLog.open) loadCallLog();
 });
 
+restoreInspectionSession();
 updateControls();
