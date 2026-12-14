@@ -11,16 +11,16 @@ Branch: `fix/automationexercise-validation`, based on fetched `origin/master` at
 - Eight live browser checks passed, each in a fresh context starting at Home and clicking navigation to reach the target.
 - Project regression suite: 209 passed, 15 subtests passed. The browser regression was rerun after adding link locators and passed. One existing Starlette/httpx deprecation warning remains.
 
-| Live check | Result |
-|---|---|
-| Invalid login credentials display the expected error | Passed |
+| Live check                                             | Result |
+| ------------------------------------------------------ | ------ |
+| Invalid login credentials display the expected error   | Passed |
 | Signup name/email proceeds to account-information page | Passed |
-| Product search returns Blue Top | Passed |
-| View Product opens Blue Top details | Passed |
-| Contact fields retain entered name/message | Passed |
-| Empty login email is blocked by native validation | Passed |
-| Empty signup name is blocked by native validation | Passed |
-| Empty contact email is blocked by native validation | Passed |
+| Product search returns Blue Top                        | Passed |
+| View Product opens Blue Top details                    | Passed |
+| Contact fields retain entered name/message             | Passed |
+| Empty login email is blocked by native validation      | Passed |
+| Empty signup name is blocked by native validation      | Passed |
+| Empty contact email is blocked by native validation    | Passed |
 
 ## Fixes
 
@@ -35,12 +35,12 @@ The API field structure is unchanged. Extra observed attributes remain inside th
 
 The fetched master has no integrated execution route or G3 run service. These checks use a separate verification script; they do not demonstrate a complete application execution workflow.
 
-| Work | Owner based on existing component assignments |
-|---|---|
-| Isolated browser test execution and execution evidence | P1 / Hana |
-| Execution endpoint, backend G3 enforcement, run persistence | P4 / Mostafa |
-| Wire execution approval and results UI to backend | P2 / Karim |
-| Generated-code behavior, including configurable Home entry point | P3 / Mohamed, coordinated with test-plan UI |
+| Work                                                             | Owner based on existing component assignments |
+| ---------------------------------------------------------------- | --------------------------------------------- |
+| Isolated browser test execution and execution evidence           | P1 / Hana                                     |
+| Execution endpoint, backend G3 enforcement, run persistence      | P4 / Mostafa                                  |
+| Wire execution approval and results UI to backend                | P2 / Karim                                    |
+| Generated-code behavior, including configurable Home entry point | P3 / Mohamed, coordinated with test-plan UI   |
 
 Ownership is based on the repository component table and branch authors, not a new assignment or a claim about teammates' unpushed work.
 

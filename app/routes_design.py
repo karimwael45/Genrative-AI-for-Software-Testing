@@ -7,7 +7,13 @@ from fastapi.responses import JSONResponse
 from app import storage
 from app.schemas import PlanApproval, PlanClarify, PlanContent, PlanEdit, PlanGenerate, TestPlan, VersionNumber
 from model.providers import ProviderError
-from model.test_design import InvalidPlanReply, generate_test_plan, validate_for_approval, validate_grounding
+from model.test_design import (
+    InvalidPlanReply,
+    apply_expected_result_answers,
+    generate_test_plan,
+    validate_for_approval,
+    validate_grounding,
+)
 from model.validation import resolve_elements
 
 router = APIRouter(prefix="/api/plans")
@@ -113,6 +119,13 @@ def clarify_plan(plan_id: str, body: PlanClarify):
             return error(400, "Only questions open on this version can be answered.")
         inspection = _load_inspection(prior.inspectionId)
         answers = {**prior.answers, **body.answers}
+        content = PlanContent(testCases=prior.testCases, openQuestions=prior.openQuestions)
+        draft = apply_expected_result_answers(content, body.answers)
+        if draft is not None:
+            validate_grounding(draft, resolve_elements(inspection, prior.elementIds))
+            context = prior.model_dump(include={"inspectionId", "elementIds", "requirements"})
+            saved = _save(plan_id, {**context, "answers": answers}, draft, prior.version, "Confirm expected result")
+            return {**saved, "usage": None, "logId": None}
         return _generate(plan_id, inspection, prior.requirements, prior.elementIds, answers, prior)
     except FileNotFoundError as exc:
         return error(404, str(exc))

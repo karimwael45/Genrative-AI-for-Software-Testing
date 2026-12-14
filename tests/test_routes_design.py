@@ -121,11 +121,28 @@ class DesignApiTests(unittest.TestCase):
     def test_unanswered_questions_survive_model_revision(self):
         other = "Is the field required?"
         plan = self.draft([CASE], [QUESTION, other])
-        with patch.object(test_design, "complete", return_value=reply([CASE])):
+        with patch.object(test_design, "complete", return_value=reply([CASE], [QUESTION.lower().rstrip("?")])):
             response = self.client.post(self.path(plan) + "/clarify",
                                         json={"baseVersion": 1, "answers": {QUESTION: REQUIREMENT}})
         self.assertEqual(response.json()["openQuestions"], [other])
         self.assertEqual(self.approve(response.json()).status_code, 409)
+
+    def test_confirmed_runtime_message_goes_to_expected_result_without_another_model_call(self):
+        question = test_design.expected_result_question("TC-1")
+        plan = self.draft([{**CASE, "expectedResult": "", "needsClarification": True}], [question])
+        answer = 'The message "Your email or password is incorrect!" is visible after submission.'
+        with patch.object(test_design, "complete") as complete:
+            response = self.client.post(self.path(plan) + "/clarify",
+                                        json={"baseVersion": 1, "answers": {question: answer}})
+        complete.assert_not_called()
+        self.assertEqual(response.status_code, 200, response.text)
+        draft = response.json()
+        self.assertEqual(draft["version"], 2)
+        self.assertEqual(draft["openQuestions"], [])
+        self.assertEqual(draft["testCases"][0]["expectedResult"], answer)
+        self.assertEqual(draft["testCases"][0]["steps"], plan["testCases"][0]["steps"])
+        self.assertIsNone(draft["usage"])
+        self.assertEqual(self.approve(draft).status_code, 200)
 
     def test_edit_creates_new_draft_and_preserves_old_approval(self):
         plan = self.draft()
@@ -156,6 +173,13 @@ class DesignApiTests(unittest.TestCase):
         response = self.approve(plan)
         self.assertEqual(response.status_code, 409)
         self.assertIn("no unique observed locator", response.json()["error"])
+
+    def test_approval_refuses_check_action_on_a_non_choice_control(self):
+        case = {**CASE, "steps": [{"action": "check", "elementId": "el-1"}]}
+        plan = self.draft([case])
+        response = self.approve(plan)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("Check requires a checkbox or radio button", response.json()["error"])
 
     def test_mock_creates_labeled_empty_draft(self):
         plan = self.draft(provider="mock")

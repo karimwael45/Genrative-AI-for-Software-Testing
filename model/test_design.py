@@ -53,6 +53,8 @@ def validate_for_approval(content: PlanContent, inspection: dict, elements: list
                 if origin_of(urljoin(source, step.value)) != origin_of(source):
                     raise ValueError(f"{case.id} navigates outside the inspected origin.")
             else:
+                if step.action == "check" and observed[step.elementId]["role"] not in {"checkbox", "radio"}:
+                    raise ValueError(f"{case.id} uses Check on {step.elementId}. Check requires a checkbox or radio button.")
                 targets.append(step.elementId)
         for element_id in dict.fromkeys(targets):
             if pick_locator(observed[element_id]) is None:
@@ -64,6 +66,35 @@ def _confirmed_case(case, sources: list[str]) -> bool:
     return bool(quote and any(quote in source for source in sources)
                 and case.expectedResult.strip() and not case.needsClarification
                 and not any(step.needsClarification for step in case.steps))
+
+
+def expected_result_question(case_id: str) -> str:
+    return f"What observable result should {case_id} verify?"
+
+
+def apply_expected_result_answers(prior: PlanContent, answers: dict[str, str]) -> PlanContent | None:
+    """Apply direct answers to the app's case-specific expected-result questions."""
+    questions = {expected_result_question(case.id): case for case in prior.testCases}
+    if answers.keys() - questions.keys():
+        return None
+    for answer in answers.values():
+        if len(answer) > 300:
+            raise ValueError("Enter the observable result in 300 characters or fewer.")
+
+    draft = prior.model_copy(deep=True)
+    for case in draft.testCases:
+        answer = answers.get(expected_result_question(case.id))
+        if answer:
+            case.expectedResult = answer
+            case.requirementSource = answer
+            case.needsClarification = False
+            case.assertions = []
+    draft.openQuestions = [question for question in draft.openQuestions if question not in answers]
+    return draft
+
+
+def question_key(question: str) -> str:
+    return " ".join(question.split()).rstrip(" .!?…").casefold()
 
 
 def generate_test_plan(requirements: str, inspection: dict, elementIds: list[str], answers: dict[str, str],
@@ -84,6 +115,11 @@ def generate_test_plan(requirements: str, inspection: dict, elementIds: list[str
 
     try:
         draft = PlanContent.model_validate(parse_model_json(result.text))
+        answered = {question_key(question) for question in answers}
+        draft.openQuestions = [
+            question for question in draft.openQuestions
+            if question_key(question) and question_key(question) not in answered
+        ]
         validate_grounding(draft, elements)
         sources = [" ".join(source.split()) for source in [requirements, *answers.values()]]
         unconfirmed = []
@@ -97,10 +133,12 @@ def generate_test_plan(requirements: str, inspection: dict, elementIds: list[str
             case.requirementSource = ""
             for step in case.steps:
                 step.expectedResult = ""
-            unconfirmed.append(f"What observable result should {case.id} verify?")
+            question = expected_result_question(case.id)
+            if question_key(question) not in answered:
+                unconfirmed.append(question)
 
         unanswered = [question for question in prior.openQuestions if question not in answers] if prior else []
-        questions = [question for question in draft.openQuestions if question.strip(" .!?…")] or unconfirmed
+        questions = draft.openQuestions or unconfirmed
         if not draft.testCases and not questions:
             questions = ["What action and observable result should the test verify?"]
         content = PlanContent(testCases=draft.testCases,
